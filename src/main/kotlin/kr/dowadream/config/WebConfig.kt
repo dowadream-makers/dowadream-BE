@@ -9,7 +9,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 class WebConfig(
     @Value("\${app.cors.allowed-origins}") private val allowedOrigins: String,
 ) : WebMvcConfigurer {
-    // 프론트(Vercel) 주소만 허용. 여러 개면 쉼표로 구분.
+    // 프론트 주소만 허용. 여러 개면 쉼표로 구분.
     override fun addCorsMappings(registry: CorsRegistry) {
         registry.addMapping("/api/**")
             .allowedOrigins(*allowedOrigins.split(",").map { it.trim() }.toTypedArray())

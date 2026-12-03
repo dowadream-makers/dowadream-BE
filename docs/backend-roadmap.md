@@ -167,9 +167,9 @@ CREATE TABLE sync_run (
 ## 4. 관리자 로그인과 대기 인원 입력
 
 ### 4-1. 인증 방식
-- **Spring Security + JWT(HS256) Bearer 토큰**. 프론트(Vercel)와 서버(Render) 주소가 달라서 쿠키 세션보다 단순합니다.
+- **Spring Security + JWT(HS256) Bearer 토큰**. 프론트(stdiodh.cloud)와 서버(api.stdiodh.cloud) 주소가 달라서 쿠키 세션보다 단순합니다.
   - 의존성: `spring-boot-starter-security`, `spring-boot-starter-oauth2-resource-server` (JWT 검증 내장)
-  - 비밀값 `ADMIN_JWT_SECRET`(32바이트 이상, Render 환경변수), 유효기간 12시간
+  - 비밀값 `ADMIN_JWT_SECRET`(32바이트 이상, 서버 환경변수), 유효기간 12시간
 - 경로별 권한
 
 | 경로 | 권한 |
@@ -197,9 +197,9 @@ CREATE TABLE sync_run (
 
 - `device.demo_mode BOOLEAN` 칸 추가. 관리자가 `PUT /api/admin/devices/{id}/demo-mode`로 켜면 다음 `/reports` 응답이 `demo_mode: true` → 장치가 1초마다 `/frames` 전송.
 - `LiveFrameHub`: 장치 id별 `SseEmitter` 목록을 메모리에 들고, `/frames`가 오면 구독자에게 바로 보냄. **DB에 저장하지 않음**(개인정보 원칙).
-- `GET /api/devices/{id}/live` (관리자 토큰): `text/event-stream`, 15초마다 빈 주석으로 연결 유지(Render 프록시가 끊지 않게), 끊기면 브라우저 `EventSource`가 자동 재연결.
+- `GET /api/devices/{id}/live` (관리자 토큰): `text/event-stream`, 15초마다 빈 주석으로 연결 유지(Cloudflare 프록시가 끊지 않게), 끊기면 브라우저 `EventSource`가 자동 재연결.
 - 10분 동안 `/frames`가 없으면 시연 모드를 자동으로 끔 (장치가 계속 1초 전송하는 것 방지) [추정].
-- Render 무료는 서버 1대라 메모리 허브로 충분. 여러 대가 되면 Redis pub/sub으로 바꿉니다(지금은 하지 않음).
+- 서버가 1대라 메모리 허브로 충분. 여러 대가 되면 Redis pub/sub으로 바꿉니다(지금은 하지 않음).
 - `EventSource`는 헤더를 못 붙이므로 토큰은 `?token=`이 아니라 **짧은 1회용 티켓**(`POST /api/admin/live-ticket` → 60초 유효)으로 넘깁니다. (규약: 토큰을 URL에 넣지 않음)
 
 ---
@@ -213,7 +213,7 @@ CREATE TABLE sync_run (
 | 상태 확인 | `/actuator/health`에 DB + "마지막 동기화 26시간 넘음" 경고 포함 |
 | 시간대 | DB·응답은 UTC, 진료시간·스케줄 판단만 `Asia/Seoul` (`app.zone`) |
 | 테스트 | 순수 함수(대기·진료시간·짝짓기)는 단위 테스트, API·DB는 GitHub Actions에서 Testcontainers(PostgreSQL)로 통합 테스트 |
-| 메모리 | 의존성 추가(Security) 후에도 Render 512MB 안인지 배포 뒤 확인 |
+| 메모리 | 의존성 추가(Security) 후 맥미니 서버의 힙 사용량 확인 |
 
 ---
 

@@ -10,9 +10,8 @@
 VITE_API_BASE_URL=http://localhost:8080
 ```
 
-- Vercel에서는 Project Settings → Environment Variables에 같은 이름으로 Render 주소를 넣습니다.
-- 서버의 `CORS_ALLOWED_ORIGINS`에 프론트 주소(`http://localhost:5173`, Vercel 주소)가 있어야 합니다.
-- Render 무료 서버는 잠들어 있으면 첫 요청이 **약 1분** 걸릴 수 있습니다. 로딩 문구를 꼭 보여 줍니다.
+- 운영(Cloudflare Pages)에서는 환경변수 `VITE_API_BASE_URL=https://api.stdiodh.cloud`를 넣습니다.
+- 서버의 `CORS_ALLOWED_ORIGINS`에 프론트 주소(`http://localhost:5173`, `https://stdiodh.cloud`)가 있어야 합니다.
 
 ## 2. 코드 구조
 

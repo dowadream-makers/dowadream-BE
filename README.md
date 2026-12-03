@@ -1,6 +1,6 @@
 # 도와드림 백엔드
 
-「도와드림」의 API 서버입니다. Spring Boot 4 + Kotlin, PostgreSQL(Supabase), Render(Docker)에 배포합니다.
+「도와드림」의 API 서버입니다. Spring Boot 4 + Kotlin, PostgreSQL. 운영 서버는 팀 맥미니의 Docker에서 돌고 https://api.stdiodh.cloud 로 공개됩니다.
 병원 정보와 대기 인원·예상 대기시간을 프론트에 주고, 진료실 앞 레이더 장치(ESP32 + LD6001A)의 보고를 받습니다.
 
 ## 실행
@@ -18,19 +18,22 @@ docker compose up -d     # 로컬 PostgreSQL (DB/계정/비밀번호 모두 dowa
 - 상태 확인: http://localhost:8080/actuator/health
 - 처음 실행하면 Flyway가 표를 만들고 월계동 내과 3곳, 증상 칩, 시연용 가상 병원 3곳을 넣습니다(`db/migration`).
 
-다른 DB(예: Supabase)를 쓰려면 환경변수로 바꿉니다. 목록은 `.env.example`에 있습니다. **비밀번호·API 키는 커밋하지 말고** Render 환경변수에 넣으세요.
+다른 DB를 쓰려면 환경변수로 바꿉니다. 목록은 `.env.example`에 있습니다. **비밀번호·API 키는 커밋하지 말고** 로컬은 `.env`, 운영은 맥미니 서버의 `.env`에 넣으세요.
 
 | 환경변수 | 기본값 |
 |---|---|
 | `DATABASE_URL` | `jdbc:postgresql://localhost:5432/dowadream` |
 | `DATABASE_USERNAME` / `DATABASE_PASSWORD` | `dowadream` / `dowadream` |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` (쉼표로 여러 개, Vercel 주소 추가) |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` (쉼표로 여러 개, 운영은 `https://stdiodh.cloud` 추가) |
 
 ## 폴더 구조
 
 ```
 src/main/kotlin/kr/dowadream/
 ├ common/     공통 오류 응답(ErrorResponse, GlobalExceptionHandler)
+├ auth/       구글·카카오·네이버 로그인, 회원 토큰(JWT)
+├ member/     회원 (GET/DELETE /api/me)
+├ publicdata/ 노원구 병원 공공데이터 하루 1번 동기화
 ├ hospital/   병원 목록·상세 API
 ├ symptom/    증상 칩 → 진료과 안내 API
 ├ waiting/    WaitingCalculator(대기시간 계산, 순수 함수), WaitingStatus(병원별 현재 대기)
@@ -38,8 +41,8 @@ src/main/kotlin/kr/dowadream/
 └ config/     CORS
 src/main/resources/
 ├ application.yml
-└ db/migration/   V1 표, V2 월계동 임시 병원, V3 증상 칩, V4 시연용 가상 병원
-docs/              API 공통 규약, API 명세, 프론트 연동 가이드
+└ db/migration/   V1 표, V2 월계동 임시 병원, V3 증상 칩, V4 시연용 가상 병원, V5 공공데이터 동기화, V6 회원
+docs/              API 공통 규약, API 명세, 프론트 연동 가이드, 소셜 로그인, 고도화 계획
 ```
 
 ## API
@@ -50,6 +53,8 @@ docs/              API 공통 규약, API 명세, 프론트 연동 가이드
 | `GET /api/hospitals/{id}` | 병원 하나 |
 | `GET /api/symptoms` | 증상 칩과 진료과 안내 |
 | `POST /api/devices/{deviceId}/reports` | 장치 1분 집계 (헤더 `X-Device-Key`) |
+| `GET /api/auth/providers`, `/api/auth/{회사}/start` | 소셜 로그인 ([docs/social-login.md](docs/social-login.md)) |
+| `GET /api/me`, `DELETE /api/me` | 내 정보, 탈퇴 (회원 토큰) |
 
 `waiting`이 `null`이면 "정보 없음"입니다. 자세한 요청·응답과 예정 API는 [docs/api-spec.md](docs/api-spec.md).
 
@@ -76,13 +81,12 @@ curl -X POST localhost:8080/api/devices/door-01/reports \
   -d '{"measured_at":"2026-12-07T10:31:00+09:00","people_now":4,"people_avg":3.6,"people_max":5,"dwell_over_30s":4,"rssi":-58,"fw":"0.3.1","seq":812}'
 ```
 
-## Render 배포
+## 운영 서버 (맥미니)
 
-1. Render에서 New > Web Service, 이 저장소 선택, Runtime은 **Docker** (`Dockerfile` 사용)
-2. 환경변수에 `DATABASE_URL`(Supabase의 JDBC 주소, `?sslmode=require`), `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `CORS_ALLOWED_ORIGINS`(Vercel 주소), `PUBLIC_DATA_KEY`(공공데이터포털 Decoding 키). 첫 배포 때 `SYNC_ON_STARTUP=true`로 한 번 돌리면 노원구 병원이 바로 채워집니다.
-3. Health Check Path: `/actuator/health`
-
-무료 플랜은 RAM 512MB라 `Dockerfile`에서 힙을 300MB로 잡아 두었습니다.
+- 주소: https://api.stdiodh.cloud (Cloudflare Tunnel), 상태 확인 `/actuator/health`
+- **main에 push하면 3분 안에 자동으로 빌드·배포**됩니다. 새 버전이 상태 확인에 실패하면 이전 버전으로 되돌립니다.
+- 서버는 `Dockerfile`로 이미지를 만들고, DB는 같은 맥미니의 PostgreSQL 16 컨테이너입니다. 매일 03:30 백업.
+- 운영 설정(비밀번호, `PUBLIC_DATA_KEY`, 소셜 로그인 키 등)은 맥미니 `~/dowadream-server/.env`에 있고, 바꾼 뒤 `cd ~/dowadream-server && docker compose up -d`로 반영합니다.
 
 ## 아직 없는 것 (계획서 순서)
 

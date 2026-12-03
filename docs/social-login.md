@@ -23,13 +23,13 @@
 - 실패하면 `/login/callback#error=cancelled|state|failed` → 프론트가 "다시 로그인하기"를 보여 줍니다.
 - `client-id`가 비어 있는 회사는 `GET /api/auth/providers` 목록에서 빠지고, 로그인 화면에 버튼이 안 나옵니다. 키를 하나씩 넣어도 됩니다.
 
-## Render 환경변수
+## 서버 환경변수 (운영: 맥미니 `~/dowadream-server/.env`)
 
 | 이름 | 값 |
 |---|---|
 | `AUTH_JWT_SECRET` | 32자 이상 무작위 문자열 (예: `openssl rand -base64 48`). 없으면 서버를 켤 때마다 바뀌어서 재배포 후 모두 다시 로그인해야 함 |
-| `BACKEND_URL` | 이 서버 주소, 예: `https://dowadream-be.onrender.com` (콜백 주소를 만듦) |
-| `FRONTEND_URL` | 프론트 주소, 예: `https://dowadream.vercel.app` |
+| `BACKEND_URL` | 이 서버 주소, 운영 `https://api.stdiodh.cloud` (콜백 주소를 만듦) |
+| `FRONTEND_URL` | 프론트 주소, 운영 `https://stdiodh.cloud` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 구글 클라우드 콘솔 |
 | `KAKAO_CLIENT_ID` | 카카오 **REST API 키** |
 | `KAKAO_CLIENT_SECRET` | 카카오에서 "Client Secret"을 켰을 때만 |
