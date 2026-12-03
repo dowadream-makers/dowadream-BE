@@ -10,6 +10,7 @@ import jakarta.persistence.Table
 import org.springframework.data.jpa.repository.JpaRepository
 import java.time.Instant
 
+@io.swagger.v3.oas.annotations.media.Schema(description = "소셜 로그인 회사")
 enum class AuthProvider { GOOGLE, KAKAO, NAVER }
 
 @Entity

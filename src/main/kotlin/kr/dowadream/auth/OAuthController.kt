@@ -1,6 +1,14 @@
 package kr.dowadream.auth
 
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.ArraySchema
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.servlet.http.HttpServletResponse
+import kr.dowadream.common.ErrorResponse
 import kr.dowadream.member.MemberService
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
@@ -33,6 +41,11 @@ import java.util.Base64
  * 3) 서버가 code로 회원 번호를 받아 가입/로그인 → 프론트 /login/callback#token=.. 로 보냄
  * 토큰은 주소의 # 뒤에 넣어서 서버 로그·Referer에 남지 않게 한다.
  */
+@Tag(
+    name = "소셜 로그인",
+    description = "카카오·네이버·구글 로그인. start·callback은 JSON이 아니라 브라우저 이동(302)이라 Swagger의 Try it out으론 안 되고, " +
+        "브라우저 주소창에 /api/auth/kakao/start 처럼 직접 열어야 합니다.",
+)
 @RestController
 @RequestMapping("/api/auth")
 class OAuthController(
@@ -54,11 +67,28 @@ class OAuthController(
         .build()
 
     /** 키가 설정된 회사만 (프론트가 버튼을 보여 줄지 정함) */
+    @Operation(summary = "쓸 수 있는 소셜 로그인 목록", description = "서버에 키가 설정된 회사만 돌려줍니다. 프론트는 이 목록에 있는 버튼만 보여 줍니다.")
+    @ApiResponse(
+        responseCode = "200",
+        description = "회사 이름 목록",
+        content = [Content(array = ArraySchema(schema = Schema(type = "string", allowableValues = ["google", "kakao", "naver"]), arraySchema = Schema(example = "[\"kakao\", \"naver\", \"google\"]")))],
+    )
     @GetMapping("/providers")
     fun providers(): List<String> = OAuthProviders.ALL.filter { clientId(it).isNotBlank() }.map { it.provider.name.lowercase() }
 
+    @Operation(
+        summary = "소셜 로그인 시작 (브라우저 이동)",
+        description = "프론트가 브라우저를 이 주소로 보내면 회사 로그인 화면으로 302 이동합니다. " +
+            "로그인이 끝나면 프론트 /login/callback#token=<회원 토큰> (실패 시 #error=cancelled|state|failed)으로 돌아갑니다.",
+    )
+    @ApiResponse(responseCode = "302", description = "회사 로그인 화면으로 이동", content = [Content()])
+    @ApiResponse(responseCode = "404", description = "지원하지 않거나 키가 설정되지 않은 회사", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @GetMapping("/{provider}/start")
-    fun start(@PathVariable provider: String, response: HttpServletResponse) {
+    fun start(
+        @Parameter(description = "소셜 로그인 회사 (소문자)", schema = Schema(allowableValues = ["google", "kakao", "naver"]), example = "kakao")
+        @PathVariable provider: String,
+        response: HttpServletResponse,
+    ) {
         val spec = enabledSpec(provider)
         val state = ByteArray(24).also { random.nextBytes(it) }.let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
         val url = UriComponentsBuilder.fromUriString(spec.authorizeUrl)
@@ -74,12 +104,23 @@ class OAuthController(
         response.sendRedirect(url)
     }
 
+    @Operation(
+        summary = "소셜 로그인 콜백 (회사가 부름)",
+        description = "각 회사 개발자 콘솔에 등록하는 Redirect URI입니다. 직접 부르지 않습니다. " +
+            "처리 후 프론트 /login/callback#token=<회원 토큰> 또는 #error=cancelled|state|failed 로 302 이동합니다.",
+    )
+    @ApiResponse(responseCode = "302", description = "프론트 /login/callback 으로 이동", content = [Content()])
     @GetMapping("/{provider}/callback")
     fun callback(
+        @Parameter(description = "소셜 로그인 회사 (소문자)", schema = Schema(allowableValues = ["google", "kakao", "naver"]), example = "kakao")
         @PathVariable provider: String,
+        @Parameter(description = "회사가 준 인가 코드")
         @RequestParam(required = false) code: String?,
+        @Parameter(description = "start에서 만든 위조 방지 값 (쿠키 값과 같아야 함)")
         @RequestParam(required = false) state: String?,
+        @Parameter(description = "사용자가 취소하는 등 회사가 준 오류")
         @RequestParam(required = false) error: String?,
+        @Parameter(hidden = true)
         @CookieValue(STATE_COOKIE, required = false) savedState: String?,
         response: HttpServletResponse,
     ) {

@@ -14,7 +14,8 @@ docker compose up -d     # 로컬 PostgreSQL (DB/계정/비밀번호 모두 dowa
 ```
 
 - **API 규약·명세·프론트 연동 가이드: [docs/](docs/README.md)**
-- API 문서(Swagger): http://localhost:8080/swagger-ui/index.html
+- API 문서(Swagger): 운영 https://api.stdiodh.cloud/swagger-ui/index.html · 로컬 http://localhost:8080/swagger-ui/index.html
+  - 로그인이 필요한 API는 오른쪽 위 **Authorize**에 회원 토큰(`bearerAuth`) 또는 장치 키(`deviceKey`)를 넣고 시험합니다.
 - 상태 확인: http://localhost:8080/actuator/health
 - 처음 실행하면 Flyway가 표를 만들고 월계동 내과 3곳, 증상 칩, 시연용 가상 병원 3곳을 넣습니다(`db/migration`).
 

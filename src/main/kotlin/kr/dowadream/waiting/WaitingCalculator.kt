@@ -1,5 +1,6 @@
 package kr.dowadream.waiting
 
+import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.ceil
@@ -7,16 +8,24 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** 혼잡 단계: 여유 0–2 / 보통 3–5 / 혼잡 6–9 / 포화 10+ (시안 기준, 팀 확정 전) */
+@Schema(description = "혼잡도. RELAXED 여유 0–2명 / NORMAL 보통 3–5명 / BUSY 혼잡 6–9명 / FULL 포화 10명 이상")
 enum class CrowdLevel { RELAXED, NORMAL, BUSY, FULL }
 
+@Schema(description = "대기 인원 출처. ADMIN 접수 직원 입력 / SENSOR 대기실 레이더 장치")
 enum class WaitingSource { ADMIN, SENSOR }
 
+@Schema(description = "지금 대기 현황")
 data class WaitingInfo(
+    @field:Schema(description = "대기 인원", example = "4")
     val people: Int,
+    @field:Schema(description = "예상 대기 분 (5분 단위로 올림)", example = "15")
     val minutes: Int,
+    @field:Schema(description = "혼잡도")
     val level: CrowdLevel,
+    @field:Schema(description = "대기 인원 출처")
     val source: WaitingSource,
     /** 이 값을 마지막으로 확인한 시각 ("3분 전 확인") */
+    @field:Schema(description = "이 값을 마지막으로 확인한 시각 (\"3분 전 확인\")", example = "2026-11-23T11:42:24.847Z")
     val updatedAt: Instant,
 )
 
