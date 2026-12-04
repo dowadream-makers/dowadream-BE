@@ -54,4 +54,27 @@ class DocumentController(
         usage.take(memberTokens.memberIdFrom(authorization))
         return explainer.explain(req.text)
     }
+
+    @Operation(
+        summary = "문서 사진을 AI가 직접 읽고 쉬운 말로 풀어 쓰기",
+        description = "휴대폰 글자 인식이 틀리는 문서를 위해, 사진을 로컬 모델(Gemma 4, 이미지 입력)이 직접 읽습니다. " +
+            "응답은 explain과 같고 text에 모델이 옮겨 적은 글자가 더 들어 있습니다. 사진은 저장하지 않습니다. " +
+            "로그인한 회원만, explain과 횟수를 같이 셉니다(1시간에 ${DocumentUsage.LIMIT}번).",
+    )
+    @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+    @ApiResponse(responseCode = "200", description = "풀어 쓴 결과 (text 포함)")
+    @ApiResponse(responseCode = "400", description = "사진이 비었거나 너무 큼", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "401", description = "로그인 토큰이 없거나 틀리거나 만료", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "422", description = "사진에서 글자를 찾지 못함", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "429", description = "이 회원이 1시간 사용 횟수를 다 씀", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "503", description = "AI가 꺼져 있거나, 기다리는 사람이 많거나, 60초 넘게 기다림", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @PostMapping("/explain-image")
+    fun explainImage(
+        @Parameter(hidden = true) // Authorize의 bearerAuth로 보냄
+        @RequestHeader("Authorization") authorization: String,
+        @Valid @RequestBody req: DocumentImageRequest,
+    ): DocumentExplainResponse {
+        usage.take(memberTokens.memberIdFrom(authorization))
+        return explainer.explainImage(req.image.substringAfter("base64,"))
+    }
 }

@@ -50,7 +50,23 @@ class DocumentExplainer(
             return ok
         }
 
-    fun explain(text: String): DocumentExplainResponse {
+    fun explain(text: String): DocumentExplainResponse = withSlot {
+        val json = parse(callOllama(EasyTerms.hint(text) + "<문서>\n$text\n</문서>", null, RESPONSE_SCHEMA))
+        respond(text, json, null)
+    }
+
+    /**
+     * 사진을 모델이 직접 읽고 풀어 씀 (휴대폰 글자 인식이 틀리는 문서용). 사진은 저장하지 않는다.
+     * 모델이 옮겨 적은 글자(text)도 돌려주어 화면이 날짜·전화번호를 뽑고, 답의 숫자를 그 글자와 비교한다.
+     */
+    fun explainImage(imageBase64: String): DocumentExplainResponse = withSlot {
+        val json = parse(callOllama(IMAGE_INSTRUCTION, imageBase64, IMAGE_RESPONSE_SCHEMA))
+        val text = json.path("text").asString("").trim()
+        if (text.isEmpty()) throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "사진에서 글자를 찾지 못했어요. 문서가 화면에 가득 차게 다시 찍어 주세요.")
+        respond(text, json, text)
+    }
+
+    private fun <T> withSlot(block: () -> T): T {
         if (ollamaUrl.isBlank()) throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI 풀어 쓰기가 아직 켜져 있지 않아요.")
         // 줄이 너무 길면 기다리게 하지 않고 바로 돌려보냄 (서버 일꾼이 모두 기다리느라 다른 화면까지 느려지지 않게)
         if (slot.queueLength >= MAX_WAITING) {
@@ -60,34 +76,41 @@ class DocumentExplainer(
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금 다른 분 문서를 풀고 있어요. 잠시 뒤에 다시 눌러 주세요.")
         }
         try {
-            val content = callOllama(text.trim())
-            val json = runCatching { objectMapper.readTree(content) }.getOrNull()
-                ?: throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답을 읽지 못했어요. 다시 눌러 주세요.")
-            val (summary, points) = tidy(
-                text,
-                json.path("summary").asString("").trim(),
-                json.path("points").let { arr -> (0 until arr.size()).map { arr[it].asString("").trim() } },
-            )
-            if (summary.isEmpty() && points.isEmpty()) {
-                throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답이 비어 있어요. 다시 눌러 주세요.")
-            }
-            return DocumentExplainResponse(summary, points, unverifiedNumbers(text, listOf(summary) + points), model)
+            return block()
         } finally {
             slot.release()
         }
     }
 
-    private fun callOllama(text: String): String {
+    private fun parse(content: String): JsonNode =
+        runCatching { objectMapper.readTree(content) }.getOrNull()
+            ?: throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답을 읽지 못했어요. 다시 눌러 주세요.")
+
+    private fun respond(source: String, json: JsonNode, text: String?): DocumentExplainResponse {
+        val (summary, points) = tidy(
+            source,
+            json.path("summary").asString("").trim(),
+            json.path("points").let { arr -> (0 until arr.size()).map { arr[it].asString("").trim() } },
+        )
+        if (summary.isEmpty() && points.isEmpty()) {
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답이 비어 있어요. 다시 눌러 주세요.")
+        }
+        return DocumentExplainResponse(summary, points, unverifiedNumbers(source, listOf(summary) + points), model, text)
+    }
+
+    private fun callOllama(userContent: String, imageBase64: String?, schema: Map<String, Any>): String {
+        val user = mutableMapOf<String, Any>("role" to "user", "content" to userContent)
+        if (imageBase64 != null) user["images"] = listOf(imageBase64)
         val body = mapOf(
             "model" to model,
             "stream" to false,
             "think" to false,
             "keep_alive" to "30m",
-            "format" to RESPONSE_SCHEMA,
+            "format" to schema,
             "options" to mapOf("temperature" to 0.2),
             "messages" to listOf(
                 mapOf("role" to "system", "content" to SYSTEM_PROMPT),
-                mapOf("role" to "user", "content" to EasyTerms.hint(text) + "<문서>\n$text\n</문서>"),
+                user,
             ),
         )
         val res = try {
@@ -115,6 +138,21 @@ class DocumentExplainer(
             ),
             "required" to listOf("summary", "points"),
         )
+
+        private val IMAGE_RESPONSE_SCHEMA = mapOf(
+            "type" to "object",
+            "properties" to mapOf(
+                "text" to mapOf("type" to "string"),
+                "summary" to mapOf("type" to "string"),
+                "points" to mapOf("type" to "array", "items" to mapOf("type" to "string")),
+            ),
+            "required" to listOf("text", "summary", "points"),
+        )
+
+        /** 사진을 줄 때 사용자 말. 지시문(system-prompt.txt)의 <문서> 대신 사진을 읽게 함 */
+        const val IMAGE_INSTRUCTION =
+            "첨부한 사진이 <문서>야. 먼저 사진 속 글자를 보이는 그대로 text에 옮겨 적어(고치거나 보태지 말고, 안 보이는 글자는 빼). " +
+                "그다음 그 글자만 보고 위 규칙대로 summary와 points를 써."
 
         /** 지시문은 resources/document-ai/system-prompt.txt (채점 스크립트와 같이 씀). 바꾸면 eval/document-ai로 다시 잴 것 */
         val SYSTEM_PROMPT: String by lazy {

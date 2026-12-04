@@ -25,6 +25,15 @@ data class DocumentExplainResponse(
     val unverifiedNumbers: List<String>,
     @field:Schema(description = "풀어 쓴 모델 이름", example = "gemma4:12b")
     val model: String,
+    @field:Schema(description = "사진으로 보냈을 때만: 모델이 사진에서 옮겨 적은 글자", nullable = true)
+    val text: String? = null,
+)
+
+@Schema(description = "AI가 직접 읽을 문서 사진")
+data class DocumentImageRequest(
+    @field:Schema(description = "JPEG 사진을 base64로 (data: 머리말 없이). 휴대폰이 긴 변 1,600px 안팎으로 줄여 보냄. 최대 약 3MB", requiredMode = Schema.RequiredMode.REQUIRED)
+    @field:NotBlank @field:Size(max = 4_000_000)
+    val image: String,
 )
 
 @Schema(description = "AI 풀어 쓰기를 쓸 수 있는지")
