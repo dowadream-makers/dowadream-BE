@@ -66,6 +66,17 @@ class DocumentExplainer(
         respond(text, json, text)
     }
 
+    /**
+     * explainImage와 같지만 AI가 쓰는 글을 나오는 대로 onDelta로 넘긴다 (화면이 읽은 글자를 바로 보여 줘 기다림이 덜 지루하게).
+     * 맥미니에서 gemma4:12b는 초당 약 21토큰을 써서, 문서 글자를 옮겨 적는 데 대부분의 시간이 든다 (12/4 측정).
+     */
+    fun explainImageStreaming(imageBase64: String, onDelta: (String) -> Unit): DocumentExplainResponse = withSlot {
+        val json = parse(callOllamaStreaming(IMAGE_INSTRUCTION, imageBase64, IMAGE_RESPONSE_SCHEMA, onDelta))
+        val text = json.path("text").asString("").trim()
+        if (text.isEmpty()) throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "사진에서 글자를 찾지 못했어요. 문서가 화면에 가득 차게 다시 찍어 주세요.")
+        respond(text, json, text)
+    }
+
     private fun <T> withSlot(block: () -> T): T {
         if (ollamaUrl.isBlank()) throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI 풀어 쓰기가 아직 켜져 있지 않아요.")
         // 줄이 너무 길면 기다리게 하지 않고 바로 돌려보냄 (서버 일꾼이 모두 기다리느라 다른 화면까지 느려지지 않게)
@@ -98,21 +109,55 @@ class DocumentExplainer(
         return DocumentExplainResponse(summary, points, unverifiedNumbers(source, listOf(summary) + points), model, text)
     }
 
-    private fun callOllama(userContent: String, imageBase64: String?, schema: Map<String, Any>): String {
+    private fun chatBody(userContent: String, imageBase64: String?, schema: Map<String, Any>, stream: Boolean): Map<String, Any> {
         val user = mutableMapOf<String, Any>("role" to "user", "content" to userContent)
         if (imageBase64 != null) user["images"] = listOf(imageBase64)
-        val body = mapOf(
+        return mapOf(
             "model" to model,
-            "stream" to false,
+            "stream" to stream,
             "think" to false,
             "keep_alive" to "30m",
             "format" to schema,
-            "options" to mapOf("temperature" to 0.2),
+            // num_predict: 답이 끝없이 길어지는 것만 막는 상한 (보통 300~900토큰)
+            "options" to mapOf("temperature" to 0.2, "num_predict" to MAX_OUTPUT_TOKENS),
             "messages" to listOf(
                 mapOf("role" to "system", "content" to SYSTEM_PROMPT),
                 user,
             ),
         )
+    }
+
+    private fun callOllamaStreaming(userContent: String, imageBase64: String?, schema: Map<String, Any>, onDelta: (String) -> Unit): String {
+        val body = chatBody(userContent, imageBase64, schema, stream = true)
+        val all = StringBuilder()
+        try {
+            restClient.post().uri("${ollamaUrl.trimEnd('/')}/api/chat")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .exchange { _, res ->
+                    if (res.statusCode.isError) throw IllegalStateException("Ollama ${res.statusCode}")
+                    res.body.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                        for (line in lines) {
+                            if (line.isBlank()) continue
+                            val piece = objectMapper.readTree(line).path("message").path("content").asString("")
+                            if (piece.isNotEmpty()) {
+                                all.append(piece)
+                                onDelta(piece)
+                            }
+                        }
+                    }
+                }
+        } catch (e: ResponseStatusException) {
+            throw e
+        } catch (e: Exception) {
+            log.warn("Ollama 호출 실패: {}", e.message)
+            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI가 지금 쉬고 있어요. 잠시 뒤에 다시 눌러 주세요.")
+        }
+        return all.toString()
+    }
+
+    private fun callOllama(userContent: String, imageBase64: String?, schema: Map<String, Any>): String {
+        val body = chatBody(userContent, imageBase64, schema, stream = false)
         val res = try {
             restClient.post().uri("${ollamaUrl.trimEnd('/')}/api/chat")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -129,6 +174,7 @@ class DocumentExplainer(
     companion object {
         const val MAX_CHARS = 4000
         private const val MAX_WAITING = 5
+        private const val MAX_OUTPUT_TOKENS = 1500
 
         private val RESPONSE_SCHEMA = mapOf(
             "type" to "object",
@@ -152,7 +198,7 @@ class DocumentExplainer(
         /** 사진을 줄 때 사용자 말. 지시문(system-prompt.txt)의 <문서> 대신 사진을 읽게 함 */
         const val IMAGE_INSTRUCTION =
             "첨부한 사진이 <문서>야. 먼저 사진 속 글자를 보이는 그대로 text에 옮겨 적어(고치거나 보태지 말고, 안 보이는 글자는 빼). " +
-                "그다음 그 글자만 보고 위 규칙대로 summary와 points를 써."
+                "그다음 그 글자만 보고 위 규칙대로 summary와 points를 써. points는 꼭 필요한 것만 5개 이하로 짧게 써."
 
         /** 지시문은 resources/document-ai/system-prompt.txt (채점 스크립트와 같이 씀). 바꾸면 eval/document-ai로 다시 잴 것 */
         val SYSTEM_PROMPT: String by lazy {
@@ -196,8 +242,6 @@ class DocumentExplainer(
             }
         }
 
-        private val ECHO_PAREN = Regex("""([\p{L}\p{N}]+)\s*\(([^()]*)\)""")
-
         private val LINK = Regex("""(https?://|www\.)\S+|[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/\S*""", RegexOption.IGNORE_CASE)
 
         /** 답 다듬기: 괄호 되풀이를 지우고, 의심 문자면 링크 주소를 뺀다 (채점에서 사기 주소를 한 줄로 옮긴 일이 있음) */
@@ -211,7 +255,16 @@ class DocumentExplainer(
         private val LABEL_PAREN = Regex("""\s*\((약|병|검사|서류)\s*이름\)""")
 
         /** "대상포진(대상포진)"처럼 괄호에 같은 말을 되풀이하거나 "와파린정(약 이름)"처럼 이름표만 단 괄호를 지운다. 지시문으로는 안 막혔다(채점 결과) */
-        internal fun dropEchoParens(s: String): String =
-            ECHO_PAREN.replace(LABEL_PAREN.replace(s, "")) { m -> if (m.groupValues[2].filterNot { it.isWhitespace() } == m.groupValues[1]) m.groupValues[1] else m.value }
+        internal fun dropEchoParens(s: String): String {
+            val t = LABEL_PAREN.replace(s, "")
+            // "소화기 질환(소화기 질환)"처럼 괄호 안이 바로 앞 여러 낱말과 같아도 지움 (빈칸은 빼고 비교)
+            return PAREN.replace(t) { m ->
+                val inside = m.groupValues[1].filterNot { it.isWhitespace() }
+                val before = t.substring(0, m.range.first).trimEnd().filterNot { it.isWhitespace() }
+                if (inside.isNotEmpty() && before.endsWith(inside)) "" else m.value
+            }
+        }
+
+        private val PAREN = Regex("""\s*\(([^()]*)\)""")
     }
 }

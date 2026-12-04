@@ -1,0 +1,54 @@
+package kr.dowadream.document
+
+import com.sun.net.httpserver.HttpServer
+import kr.dowadream.auth.MemberTokens
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.request
+import tools.jackson.databind.json.JsonMapper
+import java.net.InetSocketAddress
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertTrue
+
+/** 가짜 Ollama가 답을 조각조각 보내면, 화면에 delta 여러 개와 마지막 result가 가는지 */
+class DocumentStreamTest {
+    private val mapper = JsonMapper.builder().build()
+    private val fakeOllama = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        createContext("/api/chat") { ex ->
+            val answer = """{"text":"검사 전일 21시 이후 금식","summary":"검사 안내예요.","points":["전날 밤 9시(21시)부터 굶으세요."]}"""
+            ex.sendResponseHeaders(200, 0)
+            ex.responseBody.use { out ->
+                answer.chunked(15).forEach { piece ->
+                    out.write((mapper.writeValueAsString(mapOf("message" to mapOf("content" to piece), "done" to false)) + "\n").toByteArray())
+                    out.flush()
+                }
+                out.write("{\"done\":true}\n".toByteArray())
+            }
+        }
+        start()
+    }
+
+    @AfterTest
+    fun stop() = fakeOllama.stop(0)
+
+    @Test
+    fun `조각마다 delta를 보내고 끝에 result를 보냄`() {
+        val explainer = DocumentExplainer("http://127.0.0.1:${fakeOllama.address.port}", "gemma4:12b", mapper)
+        val tokens = MemberTokens("x".repeat(40), mapper)
+        val mvc = MockMvcBuilders.standaloneSetup(DocumentController(explainer, tokens, DocumentUsage(), mapper)).build()
+        val started = mvc.perform(
+            post("/api/documents/explain-image/stream")
+                .header("Authorization", "Bearer ${tokens.issue(1)}")
+                .contentType("application/json")
+                .content("""{"image":"AAAA"}"""),
+        ).andExpect(request().asyncStarted()).andReturn()
+        val body = mvc.perform(asyncDispatch(started)).andReturn().response.getContentAsString(Charsets.UTF_8)
+        val events = body.split("\n\n").filter { it.startsWith("data: ") }
+        assertTrue(events.count { "\"delta\"" in it } > 3, body)
+        assertContains(events.last(), "\"result\"")
+        assertContains(events.last(), "검사 안내예요.")
+    }
+}

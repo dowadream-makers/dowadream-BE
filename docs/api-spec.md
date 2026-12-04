@@ -26,7 +26,7 @@
 | 🕐 | `GET /api/devices/{deviceId}/live` | (시연 화면) 점 좌표 실시간 SSE | `/admin/radar` |
 | 🕐 | 병원 응답에 `openNow`, `hours` 추가 | 진료시간 (국립중앙의료원 동기화 후) | 06, 08 |
 | 💭 | `POST /api/help-requests` | 생활 도움 요청 (17, 시안상 "준비 중") | 17 |
-| ✅ | `GET /api/documents/ai-status`, `POST /api/documents/explain`, `POST /api/documents/explain-image` | 문서 쉽게 보기의 'AI로 더 쉽게': 휴대폰이 읽은 글자(사진 아님)를 맥미니 로컬 모델이 풀어 씀 ([document-ai.md](document-ai.md)) | 16 |
+| ✅ | `GET /api/documents/ai-status`, `POST /api/documents/explain`, `POST /api/documents/explain-image`(`/stream`) | 문서 쉽게 보기의 'AI로 더 쉽게': 휴대폰이 읽은 글자(사진 아님)를 맥미니 로컬 모델이 풀어 씀 ([document-ai.md](document-ai.md)) | 16 |
 
 회원가입·로그인은 소셜 로그인([social-login.md](social-login.md))과 아이디·비밀번호([account-login.md](account-login.md)) 두 가지입니다. 관심 병원 저장 API는 아직 없고 브라우저에 저장합니다.
 
@@ -171,6 +171,10 @@
 ### POST /api/documents/explain-image
 요청 `{ "image": "<JPEG base64, 긴 변 1,600px 안팎>" }` → 응답은 explain과 같고 `text`(모델이 사진에서 옮겨 적은 글자)가 더 있음.
 사진을 Gemma 4가 직접 읽음(휴대폰 글자 인식이 틀리는 문서용). **사진은 디스크·DB·로그에 남기지 않고 메모리에서만 쓰고 버림.** 로그인 회원만, explain과 횟수를 같이 셈. 글자를 못 찾으면 422.
+
+### POST /api/documents/explain-image/stream
+explain-image와 같은 요청, 응답은 `text/event-stream`: `data: {"delta":"글 조각"}` 여러 번 → `data: {"result":{...}}`. 실패는 흐름 안에서 `data: {"error":{"status":503,"message":"..."}}`. 화면이 delta를 모아 AI가 읽는 글자를 바로 보여 줌.
+속도(12/4 맥미니 M6 측정): gemma4:12b는 초당 약 21토큰을 씀. 모델은 메모리에 올라 있어 로딩 0초, 사진 처리 2~8초, 나머지는 답을 써내는 시간(글자 옮겨 적기 + 요약 500~900토큰 → 25~45초).
 
 ## 🕐 관리자 API (예정)
 

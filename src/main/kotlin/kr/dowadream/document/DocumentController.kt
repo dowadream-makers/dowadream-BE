@@ -11,12 +11,18 @@ import jakarta.validation.Valid
 import kr.dowadream.auth.MemberTokens
 import kr.dowadream.common.ErrorResponse
 import kr.dowadream.config.OpenApiConfig
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody
+import tools.jackson.databind.ObjectMapper
 
 @Tag(name = "문서 쉽게 보기", description = "휴대폰이 사진에서 읽은 문서 글자를 맥미니의 로컬 AI 모델이 쉬운 말로 풀어 씀. 사진은 받지 않고, 글자도 저장하지 않음")
 @RestController
@@ -25,6 +31,7 @@ class DocumentController(
     private val explainer: DocumentExplainer,
     private val memberTokens: MemberTokens,
     private val usage: DocumentUsage,
+    private val objectMapper: ObjectMapper,
 ) {
 
     @Operation(summary = "AI 풀어 쓰기 사용 가능 여부", description = "서버에 OLLAMA_URL이 설정돼 있고 Ollama가 답하면 true(1분마다 확인). 프론트는 true일 때만 'AI로 더 쉽게' 버튼을 보여 줍니다.")
@@ -76,5 +83,42 @@ class DocumentController(
     ): DocumentExplainResponse {
         usage.take(memberTokens.memberIdFrom(authorization))
         return explainer.explainImage(req.image.substringAfter("base64,"))
+    }
+
+    @Operation(
+        summary = "문서 사진 풀어 쓰기 (나오는 대로 흘려 보내기)",
+        description = "explain-image와 같지만 text/event-stream으로 보냅니다. AI가 쓰는 글 조각을 `data: {\"delta\":\"...\"}`로 바로바로, " +
+            "끝나면 `data: {\"result\":{explain-image 응답}}`, 중간에 실패하면 `data: {\"error\":{\"status\":503,\"message\":\"...\"}}`를 보냅니다. " +
+            "화면은 delta를 모아 AI가 읽은 글자를 미리 보여 줍니다. 사진은 저장하지 않습니다.",
+    )
+    @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+    @ApiResponse(responseCode = "200", description = "이벤트 흐름 (오류도 흐름 안에서 error로 옴)")
+    @ApiResponse(responseCode = "401", description = "로그인 토큰이 없거나 틀리거나 만료", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "429", description = "이 회원이 1시간 사용 횟수를 다 씀", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @PostMapping("/explain-image/stream", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    fun explainImageStream(
+        @Parameter(hidden = true) // Authorize의 bearerAuth로 보냄
+        @RequestHeader("Authorization") authorization: String,
+        @Valid @RequestBody req: DocumentImageRequest,
+    ): ResponseEntity<StreamingResponseBody> {
+        usage.take(memberTokens.memberIdFrom(authorization))
+        val image = req.image.substringAfter("base64,")
+        val body = StreamingResponseBody { out ->
+            fun send(event: Any) {
+                out.write("data: ${objectMapper.writeValueAsString(event)}\n\n".toByteArray(Charsets.UTF_8))
+                out.flush()
+            }
+            try {
+                val result = explainer.explainImageStreaming(image) { send(mapOf("delta" to it)) }
+                send(mapOf("result" to result))
+            } catch (e: ResponseStatusException) {
+                send(mapOf("error" to mapOf("status" to e.statusCode.value(), "message" to (e.reason ?: "AI가 풀어 쓰지 못했어요."))))
+            }
+        }
+        return ResponseEntity.ok()
+            .contentType(MediaType.TEXT_EVENT_STREAM)
+            .header(HttpHeaders.CACHE_CONTROL, "no-cache")
+            .header("X-Accel-Buffering", "no") // 중간 프록시가 모아 두지 않게
+            .body(body)
     }
 }

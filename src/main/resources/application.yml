@@ -18,6 +18,10 @@ spring:
       mail.smtp.connectiontimeout: 10000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
+  # 문서 사진 AI 풀이를 흘려 보내는 동안 끊기지 않게 (보통 20~60초)
+  mvc:
+    async:
+      request-timeout: 180s
   jpa:
     open-in-view: false
     hibernate:
