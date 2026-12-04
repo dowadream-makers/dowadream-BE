@@ -1,5 +1,7 @@
 package kr.dowadream.publicdata
 
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -36,6 +38,28 @@ class PublicDataTest {
     fun `resultCode가 00이 아니면 예외`() {
         assertFailsWith<PublicDataException> {
             PublicDataXml.parse("<response><header><resultCode>22</resultCode><resultMsg>LIMITED</resultMsg></header></response>")
+        }
+    }
+
+    @Test
+    fun `charset 없는 application-xml 응답도 한글을 UTF-8로 읽는다`() {
+        // apis.data.go.kr는 Content-Type에 charset을 안 붙여 보낸다
+        val xml = "<response><header><resultCode>00</resultCode></header><body><items>" +
+            "<item><sgguCdNm>노원구</sgguCdNm></item></items><totalCount>1</totalCount></body></response>"
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/x") { ex ->
+                val bytes = xml.toByteArray(Charsets.UTF_8)
+                ex.responseHeaders.add("Content-Type", "application/xml")
+                ex.sendResponseHeaders(200, bytes.size.toLong())
+                ex.responseBody.use { it.write(bytes) }
+            }
+            start()
+        }
+        try {
+            val client = PublicDataClient("key", "http://127.0.0.1:${server.address.port}")
+            assertEquals("노원구", client.get("/x", emptyMap()).items[0]["sgguCdNm"])
+        } finally {
+            server.stop(0)
         }
     }
 

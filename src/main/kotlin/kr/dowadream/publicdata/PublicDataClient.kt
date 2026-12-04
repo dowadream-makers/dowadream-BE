@@ -40,7 +40,8 @@ class PublicDataClient(
         for (attempt in 0..retryDelays.size) {
             if (attempt > 0) Thread.sleep(retryDelays[attempt - 1].toMillis())
             try {
-                val body = restClient.get().uri(uri).retrieve().body(String::class.java)
+                // 응답 Content-Type에 charset이 없어 String으로 받으면 ISO-8859-1로 읽혀 한글이 깨진다
+                val body = restClient.get().uri(uri).retrieve().body(ByteArray::class.java)?.toString(Charsets.UTF_8)
                     ?: throw PublicDataException("빈 응답")
                 return PublicDataXml.parse(body)
             } catch (e: Exception) {
