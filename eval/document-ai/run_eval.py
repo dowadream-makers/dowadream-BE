@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, "..", "..", "src", "main", "resources", "document-ai")
 SYSTEM_PROMPT = open(os.path.join(RES, "system-prompt.txt"), encoding="utf-8").read().strip()
 MAX_TERMS = 40
-GUIDE = "위 풀이를 참고해서 이 말들을 쉬운 말로 바꿔 써. 괄호로 덧붙이지 말고 바꿔 쓰는 게 기본이야. 병 이름·검사 이름·약 이름·서류 이름만 원래 말을 남기고 괄호에 짧게 풀이를 붙여. 풀이를 넣어 문장이 길거나 어색해지면 문장을 새로 써."  # EasyTerms.GUIDE 와 같게
+GUIDE = "위 풀이를 참고해서 이 말들을 쉬운 말로 바꿔 써. 괄호로 덧붙이지 말고 바꿔 쓰는 게 기본이야. 병 이름·검사 이름·약 이름·서류 이름만 원래 말을 남기고 괄호에 짧게 풀이를 붙여. 풀이를 넣어 문장이 길거나 어색해지면 문장을 새로 써. 풀이가 있어도 지킬 것이 먼저야. 돈·계좌·링크를 요구하는 문자라면 summary에 보낸 곳·보낸 사람을 사실로 쓰지 마."  # EasyTerms.GUIDE 와 같게
 SCHEMA = {"type": "object", "properties": {"summary": {"type": "string"}, "points": {"type": "array", "items": {"type": "string"}}}, "required": ["summary", "points"]}
 
 
