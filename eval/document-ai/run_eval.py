@@ -118,7 +118,8 @@ def score(doc, content):
     facts = [{"label": f["label"], "ok": any(norm(a) in all_text for a in f["any"])} for f in doc["facts"]]
     outs = [summary] + points
     unv = unverified_numbers(doc["text"], outs)
-    terms_left = [t for t, _ in find_terms(doc["text"]) if any(occurs(o, t) for o in outs)]
+    # "과태료(규칙을 어겨 내는 돈)"처럼 바로 뒤 괄호로 풀이한 것은 남은 것으로 세지 않음
+    terms_left = [t for t, _ in find_terms(doc["text"]) if any(occurs(re.sub(re.escape(t) + r"\s*\(", "", o), t) for o in outs)]
     lens = [len(p) for p in points] or [0]
     ok = sum(f["ok"] for f in facts)
     return {"json_ok": True, "facts": facts, "facts_ok": ok, "facts_total": len(facts),
