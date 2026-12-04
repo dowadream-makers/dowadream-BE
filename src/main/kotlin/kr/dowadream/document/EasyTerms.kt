@@ -33,7 +33,7 @@ object EasyTerms {
     private val MONEY_REQUEST = Regex("""(비밀번호|인증번호)[을를]?\s*(좀\s*)?(입력|보내|알려)""")
 
     /** 의심 문자엔 용어 풀이 대신 이 주의를 붙인다. 아무것도 안 붙이면 summary에 보낸 곳을 사실처럼 썼다(채점 결과) */
-    const val SCAM_NOTE = "<주의>\n이 글은 비밀번호나 인증번호를 넣거나 보내라고 해. 지킬 것 6번대로 summary와 points 모두에서 보낸 곳·보낸 사람을 사실로 쓰지 말고 \"○○라고 적힌 문자예요\"처럼 써. 링크 주소는 옮기지 말고 \"링크는 누르지 마세요\"라고 써.\n</주의>\n\n"
+    const val SCAM_NOTE = "<주의>\n이 글은 비밀번호나 인증번호를 넣거나 보내라고 해. 지킬 것 6번대로 summary와 points 모두에서 보낸 곳·보낸 사람을 사실로 쓰지 말고 \"○○라고 적힌 문자예요\"처럼 써. 문서에 링크 주소가 있으면 옮기지 말고 \"링크는 누르지 마세요\"라고 써.\n</주의>\n\n"
 
     fun isMoneyRequest(text: String): Boolean = MONEY_REQUEST.containsMatchIn(text)
 

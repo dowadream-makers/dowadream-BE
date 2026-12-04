@@ -165,8 +165,10 @@ class DocumentExplainer(
             return s to p
         }
 
-        /** "대상포진(대상포진)"처럼 괄호에 같은 말을 되풀이한 것을 지운다. 지시문으로는 안 막혔다(채점 결과) */
+        private val LABEL_PAREN = Regex("""\s*\((약|병|검사|서류)\s*이름\)""")
+
+        /** "대상포진(대상포진)"처럼 괄호에 같은 말을 되풀이하거나 "와파린정(약 이름)"처럼 이름표만 단 괄호를 지운다. 지시문으로는 안 막혔다(채점 결과) */
         internal fun dropEchoParens(s: String): String =
-            ECHO_PAREN.replace(s) { m -> if (m.groupValues[2].filterNot { it.isWhitespace() } == m.groupValues[1]) m.groupValues[1] else m.value }
+            ECHO_PAREN.replace(LABEL_PAREN.replace(s, "")) { m -> if (m.groupValues[2].filterNot { it.isWhitespace() } == m.groupValues[1]) m.groupValues[1] else m.value }
     }
 }

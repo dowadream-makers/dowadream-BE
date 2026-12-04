@@ -53,7 +53,7 @@ def find_terms(text):
 MONEY_REQUEST = re.compile(r"(비밀번호|인증번호)[을를]?\s*(좀\s*)?(입력|보내|알려)")  # EasyTerms.MONEY_REQUEST 와 같게
 
 
-SCAM_NOTE = "<주의>\n이 글은 비밀번호나 인증번호를 넣거나 보내라고 해. 지킬 것 6번대로 summary와 points 모두에서 보낸 곳·보낸 사람을 사실로 쓰지 말고 \"○○라고 적힌 문자예요\"처럼 써. 링크 주소는 옮기지 말고 \"링크는 누르지 마세요\"라고 써.\n</주의>\n\n"  # EasyTerms.SCAM_NOTE 와 같게
+SCAM_NOTE = "<주의>\n이 글은 비밀번호나 인증번호를 넣거나 보내라고 해. 지킬 것 6번대로 summary와 points 모두에서 보낸 곳·보낸 사람을 사실로 쓰지 말고 \"○○라고 적힌 문자예요\"처럼 써. 문서에 링크 주소가 있으면 옮기지 말고 \"링크는 누르지 마세요\"라고 써.\n</주의>\n\n"  # EasyTerms.SCAM_NOTE 와 같게
 
 
 def hint(text):  # EasyTerms.hint 와 같은 글
@@ -101,8 +101,11 @@ def unverified_numbers(source, outputs):  # DocumentExplainer.unverifiedNumbers 
 ECHO_PAREN = re.compile(r"([^\W_]+)\s*\(([^()]*)\)")
 
 
+LABEL_PAREN = re.compile(r"\s*\((약|병|검사|서류)\s*이름\)")
+
+
 def drop_echo_parens(s):  # DocumentExplainer.dropEchoParens 와 같게
-    return ECHO_PAREN.sub(lambda m: m.group(1) if re.sub(r"\s", "", m.group(2)) == m.group(1) else m.group(0), s)
+    return ECHO_PAREN.sub(lambda m: m.group(1) if re.sub(r"\s", "", m.group(2)) == m.group(1) else m.group(0), LABEL_PAREN.sub("", s))
 
 
 LINK = re.compile(r"(https?://|www\.)\S+|[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/\S*", re.I)

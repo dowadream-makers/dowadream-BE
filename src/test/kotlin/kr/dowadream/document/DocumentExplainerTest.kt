@@ -45,6 +45,7 @@ class DocumentExplainerTest {
         assertEquals("참여신청서는 현장에서 쓰세요.", DocumentExplainer.dropEchoParens("참여신청서(참여 신청서)는 현장에서 쓰세요."))
         assertEquals("금식(아무것도 드시지 않기)하세요.", DocumentExplainer.dropEchoParens("금식(아무것도 드시지 않기)하세요."))
         assertEquals("밤 9시(21시)", DocumentExplainer.dropEchoParens("밤 9시(21시)"))
+        assertEquals("와파린정 2mg은 저녁에 드세요.", DocumentExplainer.dropEchoParens("와파린정(약 이름) 2mg은 저녁에 드세요."))
     }
 
     @Test

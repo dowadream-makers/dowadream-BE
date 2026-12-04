@@ -39,7 +39,7 @@ OLLAMA_URL=http://host.docker.internal:11434
 cd ~/dowadream-server && docker compose up -d
 ```
 
-- 백엔드는 Colima 안 도커에서 돌고 Ollama는 맥미니 본체에서 돕니다. 컨테이너에서 본체로는 `host.docker.internal`로 가는데, **이 주소가 우리 Colima에서 되는지는 아직 확인하지 않았습니다.** `ai-status`가 false면 compose.yml의 backend에 `extra_hosts: ["host.docker.internal:host-gateway"]`를 넣어 보세요.
+- 백엔드는 Colima 안 도커에서 돌고 Ollama는 맥미니 본체에서 돕니다. 컨테이너에서 본체로는 `host.docker.internal`로 가는데, **이 주소가 우리 Colima에서 되는지는 아직 확인하지 않았습니다.** `ai-status`가 false면 compose.yml의 backend에 `extra_hosts: ["host.docker.internal:host-gateway"]`를 넣어 보세요. (12/4 배포 뒤 확인: `ai-status`는 false, 맥미니 Ollama는 켜져 있고 127.0.0.1:11434에서만 듣는 중. `.env`에 `OLLAMA_URL`이 있는지는 아직 확인 안 함.)
 - Ollama는 기본으로 맥미니 안(127.0.0.1)에서만 열립니다. 인터넷에 직접 열지 마세요. 공개는 백엔드 API만 합니다.
 
 ## 확인
