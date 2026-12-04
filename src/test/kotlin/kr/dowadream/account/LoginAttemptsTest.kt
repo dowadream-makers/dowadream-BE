@@ -33,4 +33,13 @@ class LoginAttemptsTest {
         attempts.failed("dowa")
         attempts.checkNotLocked("dowa")
     }
+
+    @Test
+    fun `마지막으로 틀린 지 1시간 지나면 틀린 횟수를 잊음`() {
+        repeat(4) { attempts.failed("dowa") }
+        now = now.plusSeconds(3601)
+        attempts.failed("someone")
+        attempts.failed("dowa")
+        attempts.checkNotLocked("dowa")
+    }
 }

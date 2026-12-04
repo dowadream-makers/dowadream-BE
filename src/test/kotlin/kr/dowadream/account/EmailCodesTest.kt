@@ -55,4 +55,28 @@ class EmailCodesTest {
         val code = codes.issue(p, mail)
         assertFailsWith<ResponseStatusException> { codes.verify(EmailCodes.Purpose.RESET_PASSWORD, mail, code) }
     }
+
+    @Test
+    fun `5번 틀려 무효가 돼도 1시간에 5번까지만 새 번호`() {
+        repeat(EmailCodes.MAX_ISSUES) {
+            val code = codes.issue(p, mail)
+            val wrong = if (code == "000000") "111111" else "000000"
+            repeat(EmailCodes.MAX_ATTEMPTS) { assertFailsWith<ResponseStatusException> { codes.verify(p, mail, wrong) } }
+            now = now.plusSeconds(61)
+        }
+        val e = assertFailsWith<ResponseStatusException> { codes.issue(p, mail) }
+        assertEquals(429, e.statusCode.value())
+        codes.issue(p, "other@b.kr")
+        now = now.plusSeconds(3600)
+        codes.issue(p, mail)
+    }
+
+    @Test
+    fun `메일 보내기에 실패해 취소한 번호는 횟수에 안 셈`() {
+        repeat(EmailCodes.MAX_ISSUES + 2) {
+            codes.issue(p, mail)
+            codes.cancel(p, mail)
+        }
+        codes.issue(p, mail)
+    }
 }
