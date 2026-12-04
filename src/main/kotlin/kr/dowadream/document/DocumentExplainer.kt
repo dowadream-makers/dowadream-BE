@@ -118,7 +118,7 @@ class DocumentExplainer(
 
         /** 답에 나온 숫자 중 원문 숫자들에 없는 것 (쉼표는 빼고 비교, "2026.12.15"는 마침표로 나눈 조각도 원문 숫자로 봄, 1자리 숫자는 순서·횟수라 뺌) */
         internal fun unverifiedNumbers(source: String, outputs: List<String>): List<String> {
-            val sourceNumbers = NUMBER.findAll(source)
+            val sourceNumbers = NUMBER.findAll(fixOcrDigits(source))
                 .flatMap { m -> m.value.split('.').filter { it.isNotEmpty() } + m.value }
                 .map { digits(it) }
                 .toSet()
@@ -132,10 +132,22 @@ class DocumentExplainer(
 
         private fun digits(s: String) = s.filter { it.isDigit() }.trimStart('0').ifEmpty { "0" }
 
-        /** "21시"를 "밤 9시"로 바꾼 것처럼 12를 뺀 시각은 원문에 있는 것으로 본다 */
+        /** "21시"↔"밤 9시"처럼 12를 빼거나 더한 시각은 원문에 있는 것으로 본다 ("오후 7시"를 "19시"로 덧붙인 경우 포함) */
         private fun isTwelveHour(d: String, sourceNumbers: Set<String>): Boolean {
             val n = d.toIntOrNull() ?: return false
-            return n in 1..12 && (n + 12).toString() in sourceNumbers
+            return (n in 1..12 && (n + 12).toString() in sourceNumbers) || (n in 13..24 && (n - 12).toString() in sourceNumbers)
+        }
+
+        private val OCR_DIGIT = Regex("""(?<=\d)[OoIl]|[OoIl](?=\d)""")
+
+        /** 사진 글자 인식이 0을 O로, 1을 l·I로 읽은 것을 숫자로 되돌린다 ("O2-93O" → "02-930") */
+        internal fun fixOcrDigits(s: String): String {
+            var cur = s
+            while (true) {
+                val next = OCR_DIGIT.replace(cur) { if (it.value == "O" || it.value == "o") "0" else "1" }
+                if (next == cur) return cur
+                cur = next
+            }
         }
     }
 }

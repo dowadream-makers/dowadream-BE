@@ -27,4 +27,15 @@ class DocumentExplainerTest {
     fun `붙여 쓴 날짜의 조각도 원문 숫자로 봄`() {
         assertEquals(emptyList(), DocumentExplainer.unverifiedNumbers("납기 2026.12.28", listOf("12월 28일까지 내세요.")))
     }
+
+    @Test
+    fun `12를 더해 괄호에 남긴 시각은 통과`() {
+        assertEquals(emptyList(), DocumentExplainer.unverifiedNumbers("저녁은 오후 7시 이전에", listOf("오후 7시(19시) 전에 드세요.")))
+    }
+
+    @Test
+    fun `글자 인식이 O와 l로 읽은 숫자는 원문 숫자로 봄`() {
+        val ocr = "기간: 2O26. 12. 3l.\n문의: O2-93O-1234"
+        assertEquals(emptyList(), DocumentExplainer.unverifiedNumbers(ocr, listOf("12월 31일까지", "02-930-1234로 전화하세요.")))
+    }
 }

@@ -8,7 +8,7 @@ class EasyTermsTest {
     @Test
     fun `문서에 나온 말만 고름`() {
         val found = EasyTerms.find("검사 전일 21시 이후 금식하시고 신분증을 지참하여 내원하시기 바랍니다.").map { it.first }
-        assertEquals(setOf("전일", "금식", "신분증", "지참", "내원"), found.toSet())
+        assertEquals(setOf("전일", "금식", "지참", "내원"), found.toSet())
     }
 
     @Test

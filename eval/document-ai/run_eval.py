@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, "..", "..", "src", "main", "resources", "document-ai")
 SYSTEM_PROMPT = open(os.path.join(RES, "system-prompt.txt"), encoding="utf-8").read().strip()
 MAX_TERMS = 40
+GUIDE = "위 풀이는 뜻을 알려 주는 참고야. 문서에 이 말이 나오면 쉬운 말로 바꿔 쓰되, 병 이름·검사 이름·서류 이름은 원래 말을 남기고 괄호에 풀이를 붙여. 풀이를 넣어 문장이 어색해지면 문장을 새로 써."  # EasyTerms.GUIDE 와 같게
 SCHEMA = {"type": "object", "properties": {"summary": {"type": "string"}, "points": {"type": "array", "items": {"type": "string"}}}, "required": ["summary", "points"]}
 
 
@@ -53,7 +54,7 @@ def hint(text):  # EasyTerms.hint 와 같은 글
     found = find_terms(text)
     if not found:
         return ""
-    return "<용어 풀이>\n" + "\n".join(f"- {t}: {e}" for t, e in found) + "\n</용어 풀이>\n문서에 위 말이 나오면 이 풀이처럼 쉬운 말로 바꿔 써.\n\n"
+    return "<용어 풀이>\n" + "\n".join(f"- {t}: {e}" for t, e in found) + "\n</용어 풀이>\n" + GUIDE + "\n\n"
 
 
 NUMBER = re.compile(r"\d[\d,.]*")
@@ -61,9 +62,17 @@ def digits(s):
     d = "".join(c for c in s if c.isdigit()).lstrip("0")
     return d or "0"
 
+OCR_DIGIT = re.compile(r"(?<=\d)[OoIl]|[OoIl](?=\d)")
+def fix_ocr_digits(s):  # DocumentExplainer.fixOcrDigits
+    while True:
+        n = OCR_DIGIT.sub(lambda m: "0" if m.group() in "Oo" else "1", s)
+        if n == s:
+            return s
+        s = n
+
 def unverified_numbers(source, outputs):  # DocumentExplainer.unverifiedNumbers 와 같은 규칙
     src = set()
-    for m in NUMBER.findall(source):
+    for m in NUMBER.findall(fix_ocr_digits(source)):
         for piece in [p for p in m.split(".") if p] + [m]:
             src.add(digits(piece))
     out = []
@@ -74,7 +83,7 @@ def unverified_numbers(source, outputs):  # DocumentExplainer.unverifiedNumbers 
             if len(d) < 2 or d in src:
                 continue
             n = int(d) if d.isdigit() else None
-            if n is not None and 1 <= n <= 12 and str(n + 12) in src:
+            if n is not None and ((1 <= n <= 12 and str(n + 12) in src) or (13 <= n <= 24 and str(n - 12) in src)):
                 continue
             if v not in out:
                 out.append(v)
