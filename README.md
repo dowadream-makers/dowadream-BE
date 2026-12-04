@@ -85,7 +85,6 @@ curl -X POST localhost:8080/api/devices/door-01/reports \
 ## 운영 서버 (맥미니)
 
 - 주소: https://dowadream-api.stdiodh.cloud (Cloudflare Tunnel), 상태 확인 `/actuator/health`
-- 예전 주소 https://api.stdiodh.cloud 도 아직 같은 서버로 연결돼 있습니다(옮겨 가는 동안만).
 - **main에 push하면 3분 안에 자동으로 빌드·배포**됩니다. 새 버전이 상태 확인에 실패하면 이전 버전으로 되돌립니다.
 - 서버는 `Dockerfile`로 이미지를 만들고, DB는 같은 맥미니의 PostgreSQL 16 컨테이너입니다. 매일 03:30 백업.
 - 운영 설정(비밀번호, `PUBLIC_DATA_KEY`, 소셜 로그인 키 등)은 맥미니 `~/dowadream-server/.env`에 있고, 바꾼 뒤 `cd ~/dowadream-server && docker compose up -d`로 반영합니다.
