@@ -33,6 +33,7 @@ docker compose up -d     # 로컬 PostgreSQL (DB/계정/비밀번호 모두 dowa
 src/main/kotlin/kr/dowadream/
 ├ common/     공통 오류 응답(ErrorResponse, GlobalExceptionHandler)
 ├ auth/       구글·카카오·네이버 로그인, 회원 토큰(JWT)
+├ account/    아이디·비밀번호 가입·로그인, 이메일 인증번호로 아이디·비밀번호 찾기
 ├ member/     회원 (GET/DELETE /api/me)
 ├ publicdata/ 노원구 병원 공공데이터 하루 1번 동기화
 ├ hospital/   병원 목록·상세 API
@@ -55,6 +56,7 @@ docs/              API 공통 규약, API 명세, 프론트 연동 가이드, �
 | `GET /api/symptoms` | 증상 칩과 진료과 안내 |
 | `POST /api/devices/{deviceId}/reports` | 장치 1분 집계 (헤더 `X-Device-Key`) |
 | `GET /api/auth/providers`, `/api/auth/{회사}/start` | 소셜 로그인 ([docs/social-login.md](docs/social-login.md)) |
+| `POST /api/auth/signup`, `/login`, `/find-id`, `/password-reset` 등 | 아이디·비밀번호 가입·로그인과 찾기 ([docs/account-login.md](docs/account-login.md)) |
 | `GET /api/me`, `DELETE /api/me` | 내 정보, 탈퇴 (회원 토큰) |
 
 `waiting`이 `null`이면 "정보 없음"입니다. 자세한 요청·응답과 예정 API는 [docs/api-spec.md](docs/api-spec.md).
@@ -87,7 +89,7 @@ curl -X POST localhost:8080/api/devices/door-01/reports \
 - 주소: https://dowadream-api.stdiodh.cloud (Cloudflare Tunnel), 상태 확인 `/actuator/health`
 - **main에 push하면 3분 안에 자동으로 빌드·배포**됩니다. 새 버전이 상태 확인에 실패하면 이전 버전으로 되돌립니다.
 - 서버는 `Dockerfile`로 이미지를 만들고, DB는 같은 맥미니의 PostgreSQL 16 컨테이너입니다. 매일 03:30 백업.
-- 운영 설정(비밀번호, `PUBLIC_DATA_KEY`, 소셜 로그인 키 등)은 맥미니 `~/dowadream-server/.env`에 있고, 바꾼 뒤 `cd ~/dowadream-server && docker compose up -d`로 반영합니다.
+- 운영 설정(비밀번호, `PUBLIC_DATA_KEY`, 소셜 로그인 키, 메일 설정 등)은 맥미니 `~/dowadream-server/.env`에 있고, 바꾼 뒤 `cd ~/dowadream-server && docker compose up -d`로 반영합니다.
 
 ## 아직 없는 것 (계획서 순서)
 

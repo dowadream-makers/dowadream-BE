@@ -14,6 +14,8 @@
 | ✅ | `POST /api/devices/{deviceId}/reports` | 장치 1분 집계 보고 | ESP32 |
 | ✅ | `GET /api/auth/providers` | 키가 설정된 소셜 로그인 목록 | 14 |
 | ✅ | `GET /api/auth/{google\|kakao\|naver}/start`, `/callback` | 소셜 로그인 (브라우저 이동, JSON 아님) | 14 |
+| ✅ | `GET /api/auth/login-id/available`, `POST /api/auth/signup`, `/login` | 아이디·비밀번호 가입·로그인 ([account-login.md](account-login.md)) | 14 |
+| ✅ | `POST /api/auth/find-id/code`, `/find-id`, `/password-reset/code`, `/password-reset` | 이메일 인증번호로 아이디·비밀번호 찾기 | 14 |
 | ✅ | `GET /api/me`, `DELETE /api/me` | 내 회원 정보, 탈퇴 | 로그인 직후, 13·15 |
 | 🕐 | `POST /api/admin/login` | 관리자 로그인 → 토큰 | 관리자 화면 |
 | 🕐 | `GET /api/admin/hospitals/{id}` | 관리자용 병원 상태 (센서 마지막 수신 등) | 관리자 화면 |
@@ -26,7 +28,7 @@
 | 💭 | `POST /api/help-requests` | 생활 도움 요청 (17, 시안상 "준비 중") | 17 |
 | 💭 | 문서 쉽게 보기 (16) | 사진을 서버로 보내지 않는 것이 원칙이라 서버 API 없음 | 16 |
 
-회원가입·로그인은 소셜 로그인만 있습니다([social-login.md](social-login.md)). 관심 병원 저장 API는 아직 없고 브라우저에 저장합니다.
+회원가입·로그인은 소셜 로그인([social-login.md](social-login.md))과 아이디·비밀번호([account-login.md](account-login.md)) 두 가지입니다. 관심 병원 저장 API는 아직 없고 브라우저에 저장합니다.
 
 ---
 

@@ -10,8 +10,8 @@ import jakarta.persistence.Table
 import org.springframework.data.jpa.repository.JpaRepository
 import java.time.Instant
 
-@io.swagger.v3.oas.annotations.media.Schema(description = "소셜 로그인 회사")
-enum class AuthProvider { GOOGLE, KAKAO, NAVER }
+@io.swagger.v3.oas.annotations.media.Schema(description = "가입 방법. LOCAL은 아이디·비밀번호, 나머지는 소셜 로그인 회사")
+enum class AuthProvider { LOCAL, GOOGLE, KAKAO, NAVER }
 
 @Entity
 @Table(name = "member")
@@ -27,8 +27,16 @@ class Member(
     var createdAt: Instant = Instant.now(),
     var lastSeenAt: Instant? = null,
     var deletedAt: Instant? = null,
+    /** 아이디·비밀번호 가입(LOCAL)만 채움 */
+    var loginId: String? = null,
+    var passwordHash: String? = null,
+    var email: String? = null,
 )
 
 interface MemberRepository : JpaRepository<Member, Long> {
     fun findByAuthProviderAndProviderId(authProvider: AuthProvider, providerId: String): Member?
+    fun findByLoginId(loginId: String): Member?
+    fun findByEmail(email: String): Member?
+    fun existsByLoginId(loginId: String): Boolean
+    fun existsByEmail(email: String): Boolean
 }

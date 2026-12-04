@@ -34,7 +34,12 @@ class MemberService(private val memberRepository: MemberRepository) {
 
     @Transactional
     fun withdraw(memberId: Long) {
-        active(memberId).deletedAt = Instant.now()
+        val member = active(memberId)
+        member.deletedAt = Instant.now()
+        // 같은 아이디·이메일로 다시 가입할 수 있게 비운다
+        member.loginId = null
+        member.passwordHash = null
+        member.email = null
     }
 
     private fun active(memberId: Long): Member =

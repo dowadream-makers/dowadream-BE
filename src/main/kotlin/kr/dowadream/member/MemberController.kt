@@ -23,10 +23,12 @@ import java.time.Instant
 data class MeResponse(
     @field:Schema(description = "회원 id", example = "12")
     val id: Long,
-    @field:Schema(description = "소셜 계정에서 받은 이름(없으면 기본값)", example = "어르신")
+    @field:Schema(description = "가입 때 적은 이름이나 소셜 계정에서 받은 이름(없으면 기본값)", example = "어르신")
     val nickname: String,
-    @field:Schema(description = "가입한 소셜 로그인 회사")
+    @field:Schema(description = "가입 방법 (LOCAL = 아이디·비밀번호)")
     val provider: AuthProvider,
+    @field:Schema(description = "아이디 (아이디·비밀번호로 가입한 회원만, 소셜 로그인은 null)", example = "dowa123", nullable = true)
+    val loginId: String?,
     @field:Schema(description = "가입 시각", example = "2026-11-25T07:00:00Z")
     val createdAt: Instant,
 )
@@ -45,7 +47,7 @@ class MemberController(
     @GetMapping
     fun me(@Parameter(hidden = true) @RequestHeader("Authorization") authorization: String): MeResponse {
         val m = memberService.me(memberTokens.memberIdFrom(authorization))
-        return MeResponse(m.id!!, m.nickname, m.authProvider, m.createdAt)
+        return MeResponse(m.id!!, m.nickname, m.authProvider, m.loginId, m.createdAt)
     }
 
     /** 탈퇴: deleted_at만 채운다 */
