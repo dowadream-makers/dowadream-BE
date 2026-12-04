@@ -1,0 +1,34 @@
+package kr.dowadream.document
+
+import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Size
+
+@Schema(description = "쉽게 풀어 쓸 문서 글자 (휴대폰이 사진에서 읽은 글자. 사진은 받지 않음)")
+data class DocumentExplainRequest(
+    @field:Schema(
+        description = "문서에서 읽은 글자. 최대 4,000자",
+        example = "재검사 기간: 2026. 12. 15.(화) ~ 2026. 12. 31.(목)\n검사 전일 21시 이후 금식하시고, 신분증을 지참하여 내원하시기 바랍니다.",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    @field:NotBlank @field:Size(max = DocumentExplainer.MAX_CHARS)
+    val text: String,
+)
+
+@Schema(description = "AI가 쉽게 풀어 쓴 결과 (참고용)")
+data class DocumentExplainResponse(
+    @field:Schema(description = "무슨 문서인지 한두 문장 요약", example = "보건소에서 보낸 건강검진 재검사 안내예요.")
+    val summary: String,
+    @field:Schema(description = "쉬운 말로 풀어 쓴 핵심 문장들", example = "[\"12월 15일부터 12월 31일 사이에 다시 검사를 받으세요.\", \"검사 전날 밤 9시부터는 아무것도 드시지 마세요.\"]")
+    val points: List<String>,
+    @field:Schema(description = "AI 글에는 있는데 원문에서 찾지 못한 숫자. 있으면 화면에 '원문과 다를 수 있어요'를 띄움", example = "[]")
+    val unverifiedNumbers: List<String>,
+    @field:Schema(description = "풀어 쓴 모델 이름", example = "gemma4:12b")
+    val model: String,
+)
+
+@Schema(description = "AI 풀어 쓰기를 쓸 수 있는지")
+data class DocumentAiStatus(
+    @field:Schema(description = "true면 'AI로 더 쉽게' 버튼을 보여 줌", example = "true")
+    val available: Boolean,
+)
