@@ -59,8 +59,8 @@ class DocumentExplainer(
             val content = callOllama(text.trim())
             val json = runCatching { objectMapper.readTree(content) }.getOrNull()
                 ?: throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답을 읽지 못했어요. 다시 눌러 주세요.")
-            val summary = json.path("summary").asString("").trim()
-            val points = json.path("points").let { arr -> (0 until arr.size()).map { arr[it].asString("").trim() } }.filter { it.isNotEmpty() }
+            val summary = dropEchoParens(json.path("summary").asString("").trim())
+            val points = json.path("points").let { arr -> (0 until arr.size()).map { dropEchoParens(arr[it].asString("").trim()) } }.filter { it.isNotEmpty() }
             if (summary.isEmpty() && points.isEmpty()) {
                 throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답이 비어 있어요. 다시 눌러 주세요.")
             }
@@ -149,5 +149,11 @@ class DocumentExplainer(
                 cur = next
             }
         }
+
+        private val ECHO_PAREN = Regex("""([\p{L}\p{N}]+)\s*\(([^()]*)\)""")
+
+        /** "대상포진(대상포진)"처럼 괄호에 같은 말을 되풀이한 것을 지운다. 지시문으로는 안 막혔다(채점 결과) */
+        internal fun dropEchoParens(s: String): String =
+            ECHO_PAREN.replace(s) { m -> if (m.groupValues[2].filterNot { it.isWhitespace() } == m.groupValues[1]) m.groupValues[1] else m.value }
     }
 }

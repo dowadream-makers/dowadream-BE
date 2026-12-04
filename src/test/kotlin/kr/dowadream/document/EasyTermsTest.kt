@@ -25,11 +25,11 @@ class EasyTermsTest {
     }
 
     @Test
-    fun `비밀번호를 달라는 글엔 풀이를 안 붙임`() {
+    fun `비밀번호를 달라는 글엔 풀이 대신 주의를 붙임`() {
         assertTrue(EasyTerms.find("환급금 미수령, 계좌번호와 비밀번호를 입력하세요").isNotEmpty())
-        assertEquals("", EasyTerms.hint("환급금 미수령, 계좌번호와 비밀번호를 입력하세요"))
-        assertEquals("", EasyTerms.hint("엄마 카드 비밀번호 좀 보내줘"))
-        assertTrue(EasyTerms.hint("환급금 신청 안내. 공단은 문자로 계좌 비밀번호를 요구하지 않습니다.").isNotEmpty())
+        assertEquals(EasyTerms.SCAM_NOTE, EasyTerms.hint("환급금 미수령, 계좌번호와 비밀번호를 입력하세요"))
+        assertEquals(EasyTerms.SCAM_NOTE, EasyTerms.hint("엄마 카드 비밀번호 좀 보내줘"))
+        assertTrue(EasyTerms.hint("환급금 신청 안내. 공단은 문자로 계좌 비밀번호를 요구하지 않습니다.").startsWith("<용어 풀이>"))
     }
 
     @Test

@@ -38,4 +38,12 @@ class DocumentExplainerTest {
         val ocr = "기간: 2O26. 12. 3l.\n문의: O2-93O-1234"
         assertEquals(emptyList(), DocumentExplainer.unverifiedNumbers(ocr, listOf("12월 31일까지", "02-930-1234로 전화하세요.")))
     }
+
+    @Test
+    fun `괄호에 같은 말을 되풀이하면 지움`() {
+        assertEquals("대상포진 예방접종이에요.", DocumentExplainer.dropEchoParens("대상포진(대상포진) 예방접종이에요."))
+        assertEquals("참여신청서는 현장에서 쓰세요.", DocumentExplainer.dropEchoParens("참여신청서(참여 신청서)는 현장에서 쓰세요."))
+        assertEquals("금식(아무것도 드시지 않기)하세요.", DocumentExplainer.dropEchoParens("금식(아무것도 드시지 않기)하세요."))
+        assertEquals("밤 9시(21시)", DocumentExplainer.dropEchoParens("밤 9시(21시)"))
+    }
 }

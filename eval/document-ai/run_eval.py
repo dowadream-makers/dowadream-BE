@@ -53,9 +53,12 @@ def find_terms(text):
 MONEY_REQUEST = re.compile(r"(비밀번호|인증번호)[을를]?\s*(좀\s*)?(입력|보내|알려)")  # EasyTerms.MONEY_REQUEST 와 같게
 
 
+SCAM_NOTE = "<주의>\n이 글은 비밀번호나 인증번호를 넣거나 보내라고 해. 지킬 것 6번대로 summary와 points 모두에서 보낸 곳·보낸 사람을 사실로 쓰지 말고 \"○○라고 적힌 문자예요\"처럼 써.\n</주의>\n\n"  # EasyTerms.SCAM_NOTE 와 같게
+
+
 def hint(text):  # EasyTerms.hint 와 같은 글
     if MONEY_REQUEST.search(text):
-        return ""
+        return SCAM_NOTE
     found = find_terms(text)
     if not found:
         return ""
@@ -95,6 +98,13 @@ def unverified_numbers(source, outputs):  # DocumentExplainer.unverifiedNumbers 
     return out
 
 
+ECHO_PAREN = re.compile(r"([^\W_]+)\s*\(([^()]*)\)")
+
+
+def drop_echo_parens(s):  # DocumentExplainer.dropEchoParens 와 같게
+    return ECHO_PAREN.sub(lambda m: m.group(1) if re.sub(r"\s", "", m.group(2)) == m.group(1) else m.group(0), s)
+
+
 def norm(s):
     return re.sub(r"[\s,]", "", s)
 
@@ -114,8 +124,8 @@ def call(ollama, model, text, glossary):
 def score(doc, content):
     try:
         j = json.loads(content)
-        summary = str(j.get("summary", "")).strip()
-        points = [str(p).strip() for p in j.get("points", []) if str(p).strip()]
+        summary = drop_echo_parens(str(j.get("summary", "")).strip())
+        points = [drop_echo_parens(str(p).strip()) for p in j.get("points", []) if str(p).strip()]
     except Exception:
         return {"json_ok": False, "facts": [], "facts_ok": 0, "facts_total": len(doc["facts"]), "gate": False,
                 "unverified": [], "terms_left": [], "avg_len": 0, "sentences": 0, "haeyo": 0, "long": 0, "parens": 0,
