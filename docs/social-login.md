@@ -28,8 +28,8 @@
 | 이름 | 값 |
 |---|---|
 | `AUTH_JWT_SECRET` | 32자 이상 무작위 문자열 (예: `openssl rand -base64 48`). 없으면 서버를 켤 때마다 바뀌어서 재배포 후 모두 다시 로그인해야 함 |
-| `BACKEND_URL` | 이 서버 주소, 운영 `https://api.stdiodh.cloud` (콜백 주소를 만듦) |
-| `FRONTEND_URL` | 프론트 주소, 운영 `https://stdiodh.cloud` |
+| `BACKEND_URL` | 이 서버 주소, 운영 `https://dowadream-api.stdiodh.cloud` (콜백 주소를 만듦) |
+| `FRONTEND_URL` | 프론트 주소, 운영 `https://dowadream-makers.web.app` |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | 구글 클라우드 콘솔 |
 | `KAKAO_CLIENT_ID` | 카카오 **REST API 키** |
 | `KAKAO_CLIENT_SECRET` | 카카오에서 "Client Secret"을 켰을 때만 |

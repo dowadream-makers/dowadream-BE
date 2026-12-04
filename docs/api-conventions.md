@@ -104,7 +104,7 @@
 
 ## 9. CORS와 주소
 
-- 허용 출처는 환경변수 `CORS_ALLOWED_ORIGINS` (쉼표로 여러 개). 로컬 `http://localhost:5173`, 운영 `https://stdiodh.cloud`를 추가합니다.
+- 허용 출처는 환경변수 `CORS_ALLOWED_ORIGINS` (쉼표로 여러 개). 로컬 `http://localhost:5173`, 운영 `https://dowadream-makers.web.app`를 추가합니다.
 - 프론트는 서버 주소를 `VITE_API_BASE_URL`로만 알고, 코드에 주소를 직접 쓰지 않습니다.
 
 ## 10. 새 API 만들 때 확인 목록

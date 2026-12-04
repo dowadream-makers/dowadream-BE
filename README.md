@@ -1,6 +1,6 @@
 # 도와드림 백엔드
 
-「도와드림」의 API 서버입니다. Spring Boot 4 + Kotlin, PostgreSQL. 운영 서버는 팀 맥미니의 Docker에서 돌고 https://api.stdiodh.cloud 로 공개됩니다.
+「도와드림」의 API 서버입니다. Spring Boot 4 + Kotlin, PostgreSQL. 운영 서버는 팀 맥미니의 Docker에서 돌고 https://dowadream-api.stdiodh.cloud 로 공개됩니다.
 병원 정보와 대기 인원·예상 대기시간을 프론트에 주고, 진료실 앞 레이더 장치(ESP32 + LD6001A)의 보고를 받습니다.
 
 ## 실행
@@ -14,7 +14,7 @@ docker compose up -d     # 로컬 PostgreSQL (DB/계정/비밀번호 모두 dowa
 ```
 
 - **API 규약·명세·프론트 연동 가이드: [docs/](docs/README.md)**
-- API 문서(Swagger): 운영 https://api.stdiodh.cloud/swagger-ui/index.html · 로컬 http://localhost:8080/swagger-ui/index.html
+- API 문서(Swagger): 운영 https://dowadream-api.stdiodh.cloud/swagger-ui/index.html · 로컬 http://localhost:8080/swagger-ui/index.html
   - 로그인이 필요한 API는 오른쪽 위 **Authorize**에 회원 토큰(`bearerAuth`) 또는 장치 키(`deviceKey`)를 넣고 시험합니다.
 - 상태 확인: http://localhost:8080/actuator/health
 - 처음 실행하면 Flyway가 표를 만들고 월계동 내과 3곳, 증상 칩, 시연용 가상 병원 3곳을 넣습니다(`db/migration`).
@@ -25,7 +25,7 @@ docker compose up -d     # 로컬 PostgreSQL (DB/계정/비밀번호 모두 dowa
 |---|---|
 | `DATABASE_URL` | `jdbc:postgresql://localhost:5432/dowadream` |
 | `DATABASE_USERNAME` / `DATABASE_PASSWORD` | `dowadream` / `dowadream` |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` (쉼표로 여러 개, 운영은 `https://stdiodh.cloud` 추가) |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` (쉼표로 여러 개, 운영은 `https://dowadream-makers.web.app` 추가) |
 
 ## 폴더 구조
 
@@ -84,7 +84,8 @@ curl -X POST localhost:8080/api/devices/door-01/reports \
 
 ## 운영 서버 (맥미니)
 
-- 주소: https://api.stdiodh.cloud (Cloudflare Tunnel), 상태 확인 `/actuator/health`
+- 주소: https://dowadream-api.stdiodh.cloud (Cloudflare Tunnel), 상태 확인 `/actuator/health`
+- 예전 주소 https://api.stdiodh.cloud 도 아직 같은 서버로 연결돼 있습니다(옮겨 가는 동안만).
 - **main에 push하면 3분 안에 자동으로 빌드·배포**됩니다. 새 버전이 상태 확인에 실패하면 이전 버전으로 되돌립니다.
 - 서버는 `Dockerfile`로 이미지를 만들고, DB는 같은 맥미니의 PostgreSQL 16 컨테이너입니다. 매일 03:30 백업.
 - 운영 설정(비밀번호, `PUBLIC_DATA_KEY`, 소셜 로그인 키 등)은 맥미니 `~/dowadream-server/.env`에 있고, 바꾼 뒤 `cd ~/dowadream-server && docker compose up -d`로 반영합니다.

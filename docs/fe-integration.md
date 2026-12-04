@@ -10,8 +10,8 @@
 VITE_API_BASE_URL=http://localhost:8080
 ```
 
-- 운영(Cloudflare Pages)에서는 환경변수 `VITE_API_BASE_URL=https://api.stdiodh.cloud`를 넣습니다.
-- 서버의 `CORS_ALLOWED_ORIGINS`에 프론트 주소(`http://localhost:5173`, `https://stdiodh.cloud`)가 있어야 합니다.
+- 운영 빌드(Firebase Hosting)는 `VITE_API_BASE_URL=https://dowadream-api.stdiodh.cloud`를 넣습니다.
+- 서버의 `CORS_ALLOWED_ORIGINS`에 프론트 주소(`http://localhost:5173`, `https://dowadream-makers.web.app`)가 있어야 합니다.
 
 ## 2. 코드 구조
 

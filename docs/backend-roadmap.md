@@ -167,7 +167,7 @@ CREATE TABLE sync_run (
 ## 4. 관리자 로그인과 대기 인원 입력
 
 ### 4-1. 인증 방식
-- **Spring Security + JWT(HS256) Bearer 토큰**. 프론트(stdiodh.cloud)와 서버(api.stdiodh.cloud) 주소가 달라서 쿠키 세션보다 단순합니다.
+- **Spring Security + JWT(HS256) Bearer 토큰**. 프론트(dowadream-makers.web.app)와 서버(dowadream-api.stdiodh.cloud) 주소가 달라서 쿠키 세션보다 단순합니다.
   - 의존성: `spring-boot-starter-security`, `spring-boot-starter-oauth2-resource-server` (JWT 검증 내장)
   - 비밀값 `ADMIN_JWT_SECRET`(32바이트 이상, 서버 환경변수), 유효기간 12시간
 - 경로별 권한

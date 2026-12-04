@@ -30,9 +30,9 @@ app:
   auth:
     # 회원 토큰 서명용 비밀값(32바이트 이상). 비어 있으면 켤 때마다 임시 값 (서버를 다시 켜면 다시 로그인)
     jwt-secret: ${AUTH_JWT_SECRET:}
-    # 소셜 로그인 콜백 주소를 만들 때 쓰는 이 서버의 공개 주소 (운영: https://api.stdiodh.cloud)
+    # 소셜 로그인 콜백 주소를 만들 때 쓰는 이 서버의 공개 주소 (운영: https://dowadream-api.stdiodh.cloud)
     backend-url: ${BACKEND_URL:http://localhost:8080}
-    # 로그인 끝나고 돌아갈 프론트 주소 (운영: https://stdiodh.cloud)
+    # 로그인 끝나고 돌아갈 프론트 주소 (운영: https://dowadream-makers.web.app)
     frontend-url: ${FRONTEND_URL:http://localhost:5173}
   # 소셜 로그인 키. client-id가 비어 있는 회사는 버튼이 숨겨집니다. (docs/social-login.md)
   oauth:
