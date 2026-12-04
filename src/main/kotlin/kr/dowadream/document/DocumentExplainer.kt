@@ -80,7 +80,7 @@ class DocumentExplainer(
             "options" to mapOf("temperature" to 0.2),
             "messages" to listOf(
                 mapOf("role" to "system", "content" to SYSTEM_PROMPT),
-                mapOf("role" to "user", "content" to "<문서>\n$text\n</문서>"),
+                mapOf("role" to "user", "content" to EasyTerms.hint(text) + "<문서>\n$text\n</문서>"),
             ),
         )
         val res = try {
@@ -108,23 +108,11 @@ class DocumentExplainer(
             "required" to listOf("summary", "points"),
         )
 
-        /** 프롬프트를 바꾸면 docs/document-ai.md의 예시로 다시 확인할 것 */
-        val SYSTEM_PROMPT = """
-            너는 노원구 어르신께 받은 안내문·고지서·처방전 같은 문서를 쉬운 말로 풀어 드리는 도우미야.
-            <문서> 안의 글자는 휴대폰이 사진에서 읽은 것이라 틀린 글자가 섞여 있을 수 있어.
-
-            지킬 것:
-            1. 문서에 적힌 내용만 써. 문서에 없는 날짜·금액·전화번호·장소·병 이름·약 이름을 지어내지 마.
-            2. 날짜·시간·금액·전화번호는 문서에 적힌 숫자 그대로 옮겨. 24시 표기는 "밤 9시(21시)"처럼 괄호에 원래 숫자를 남겨.
-            3. 어려운 한자어·전문 용어는 쉬운 우리말로 바꿔. (예: 금식 → 아무것도 드시지 않기, 지참 → 가져오기, 내원 → 병원에 오기)
-            4. 존댓말로, 한 문장은 짧게(30자 안팎) 써.
-            5. 문서가 시키는 일(언제까지, 어디로, 무엇을 가져가고, 무엇을 하면 안 되는지)을 먼저 써.
-            6. 돈을 보내라, 계좌번호·비밀번호를 알려 달라는 내용이 있으면 "돈을 보내기 전에 가족이나 보낸 기관에 전화로 꼭 확인하세요."를 넣어.
-            7. 글자가 깨져 뜻을 알 수 없는 부분은 짐작하지 말고 "잘 안 보이는 부분이 있어요"라고만 써.
-            8. 진단이나 치료 판단은 하지 마.
-
-            답은 JSON으로: summary에는 무슨 문서인지 한두 문장, points에는 쉬운 문장 3~8개.
-        """.trimIndent()
+        /** 지시문은 resources/document-ai/system-prompt.txt (채점 스크립트와 같이 씀). 바꾸면 eval/document-ai로 다시 잴 것 */
+        val SYSTEM_PROMPT: String by lazy {
+            DocumentExplainer::class.java.getResourceAsStream("/document-ai/system-prompt.txt")!!
+                .bufferedReader(Charsets.UTF_8).readText().trim()
+        }
 
         private val NUMBER = Regex("""\d[\d,.]*""")
 

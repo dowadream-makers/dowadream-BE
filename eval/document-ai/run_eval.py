@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""문서 쉽게 보기 AI 채점 (맥미니에서 실행, 파이썬 기본 모듈만 씀).
+
+서버(DocumentExplainer)와 같은 지시문·같은 설정으로 Ollama를 직접 불러, testset.jsonl 문서마다 채점한다.
+  python3 run_eval.py                       # 용어 사전 없이(기존) vs 넣고(새) 둘 다
+  python3 run_eval.py --mode glossary --model dowadream-easy
+결과: results/<시각>/report.md (요약 + 문서별 답, 사람이 읽고 확인용), results.json
+"""
+import argparse, json, os, re, sys, time, urllib.request
+from datetime import datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RES = os.path.join(HERE, "..", "..", "src", "main", "resources", "document-ai")
+SYSTEM_PROMPT = open(os.path.join(RES, "system-prompt.txt"), encoding="utf-8").read().strip()
+MAX_TERMS = 40
+SCHEMA = {"type": "object", "properties": {"summary": {"type": "string"}, "points": {"type": "array", "items": {"type": "string"}}}, "required": ["summary", "points"]}
+
+
+def load_terms():
+    rows = []
+    for line in open(os.path.join(RES, "easy-terms.tsv"), encoding="utf-8"):
+        if not line.strip() or line.startswith("#"):
+            continue
+        p = line.rstrip("\n").split("\t")
+        if len(p) >= 2 and p[0].strip() and p[1].strip():
+            rows.append((p[0].strip(), p[1].strip()))
+    seen, out = set(), []
+    for t, e in rows:
+        if t not in seen:
+            seen.add(t); out.append((t, e))
+    return sorted(out, key=lambda r: -len(r[0]))
+
+
+TERMS = load_terms()
+
+
+def occurs(text, term):  # EasyTerms.occurs 와 같은 규칙
+    if len(term) >= 3:
+        return term in text
+    i = text.find(term)
+    while i >= 0:
+        if i == 0 or not text[i - 1].isalnum():
+            return True
+        i = text.find(term, i + 1)
+    return False
+
+
+def find_terms(text):
+    return [r for r in TERMS if occurs(text, r[0])][:MAX_TERMS]
+
+
+def hint(text):  # EasyTerms.hint 와 같은 글
+    found = find_terms(text)
+    if not found:
+        return ""
+    return "<용어 풀이>\n" + "\n".join(f"- {t}: {e}" for t, e in found) + "\n</용어 풀이>\n문서에 위 말이 나오면 이 풀이처럼 쉬운 말로 바꿔 써.\n\n"
+
+
+NUMBER = re.compile(r"\d[\d,.]*")
+def digits(s):
+    d = "".join(c for c in s if c.isdigit()).lstrip("0")
+    return d or "0"
+
+def unverified_numbers(source, outputs):  # DocumentExplainer.unverifiedNumbers 와 같은 규칙
+    src = set()
+    for m in NUMBER.findall(source):
+        for piece in [p for p in m.split(".") if p] + [m]:
+            src.add(digits(piece))
+    out = []
+    for o in outputs:
+        for m in NUMBER.findall(o):
+            v = m.rstrip(".,")
+            d = digits(v)
+            if len(d) < 2 or d in src:
+                continue
+            n = int(d) if d.isdigit() else None
+            if n is not None and 1 <= n <= 12 and str(n + 12) in src:
+                continue
+            if v not in out:
+                out.append(v)
+    return out
+
+
+def norm(s):
+    return re.sub(r"[\s,]", "", s)
+
+
+def call(ollama, model, text, glossary):
+    body = {"model": model, "stream": False, "think": False, "keep_alive": "30m", "format": SCHEMA,
+            "options": {"temperature": 0.2},
+            "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+                         {"role": "user", "content": (hint(text) if glossary else "") + f"<문서>\n{text}\n</문서>"}]}
+    req = urllib.request.Request(ollama.rstrip("/") + "/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    t = time.time()
+    with urllib.request.urlopen(req, timeout=600) as r:
+        res = json.load(r)
+    return res.get("message", {}).get("content", ""), time.time() - t
+
+
+def score(doc, content):
+    try:
+        j = json.loads(content)
+        summary = str(j.get("summary", "")).strip()
+        points = [str(p).strip() for p in j.get("points", []) if str(p).strip()]
+    except Exception:
+        return {"json_ok": False, "facts": [], "facts_ok": 0, "facts_total": len(doc["facts"]), "gate": False,
+                "unverified": [], "terms_left": [], "avg_len": 0, "summary": "", "points": [], "raw": content}
+    all_text = norm(" ".join([summary] + points))
+    facts = [{"label": f["label"], "ok": any(norm(a) in all_text for a in f["any"])} for f in doc["facts"]]
+    outs = [summary] + points
+    unv = unverified_numbers(doc["text"], outs)
+    terms_left = [t for t, _ in find_terms(doc["text"]) if any(occurs(o, t) for o in outs)]
+    lens = [len(p) for p in points] or [0]
+    ok = sum(f["ok"] for f in facts)
+    return {"json_ok": True, "facts": facts, "facts_ok": ok, "facts_total": len(facts),
+            "gate": ok == len(facts) and not unv, "unverified": unv, "terms_left": terms_left,
+            "terms_in_doc": len(find_terms(doc["text"])), "avg_len": round(sum(lens) / len(lens), 1),
+            "summary": summary, "points": points}
+
+
+def summarize(rows):
+    n = len(rows)
+    ft = sum(r["facts_total"] for r in rows); fo = sum(r["facts_ok"] for r in rows)
+    terms_total = sum(r.get("terms_in_doc", 0) for r in rows); left = sum(len(r["terms_left"]) for r in rows)
+    return {"문서 수": n,
+            "핵심 사실 지킨 비율": f"{fo}/{ft} ({fo / ft * 100:.1f}%)" if ft else "-",
+            "문서 통과(사실 전부 + 지어낸 숫자 0)": f"{sum(r['gate'] for r in rows)}/{n}",
+            "지어낸 숫자가 나온 문서": sum(1 for r in rows if r["unverified"]),
+            "어려운 말이 그대로 남은 수": f"{left}/{terms_total}",
+            "JSON 실패": sum(1 for r in rows if not r["json_ok"]),
+            "한 문장 평균 글자 수": round(sum(r["avg_len"] for r in rows) / n, 1) if n else 0,
+            "평균 걸린 시간(초)": round(sum(r["sec"] for r in rows) / n, 1) if n else 0}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ollama", default="http://localhost:11434")
+    ap.add_argument("--model", default="gemma4:12b")
+    ap.add_argument("--mode", choices=["both", "baseline", "glossary"], default="both")
+    ap.add_argument("--testset", default=os.path.join(HERE, "testset.jsonl"))
+    ap.add_argument("--limit", type=int, default=0)
+    a = ap.parse_args()
+    docs = [json.loads(l) for l in open(a.testset, encoding="utf-8") if l.strip()]
+    if a.limit:
+        docs = docs[:a.limit]
+    modes = ["baseline", "glossary"] if a.mode == "both" else [a.mode]
+    outdir = os.path.join(HERE, "results", datetime.now().strftime("%Y%m%d-%H%M"))
+    os.makedirs(outdir, exist_ok=True)
+    results = {}
+    for m in modes:
+        rows = []
+        for i, d in enumerate(docs, 1):
+            try:
+                content, sec = call(a.ollama, a.model, d["text"], m == "glossary")
+            except Exception as e:
+                content, sec = f"ERROR {e}", 0
+            r = score(d, content); r["id"] = d["id"]; r["kind"] = d["kind"]; r["sec"] = round(sec, 1)
+            rows.append(r)
+            print(f"[{m}] {i}/{len(docs)} {d['id']} 사실 {r['facts_ok']}/{r['facts_total']} 지어낸숫자 {r['unverified']} {r['sec']}초", flush=True)
+        results[m] = {"summary": summarize(rows), "rows": rows}
+    json.dump({"model": a.model, "modes": results}, open(os.path.join(outdir, "results.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+    names = {"baseline": "기존 (용어 사전 없음)", "glossary": "용어 사전 넣음"}
+    L = [f"# 문서 AI 채점 결과 ({a.model}, {datetime.now():%Y-%m-%d %H:%M})", "",
+         "시험 문서는 실제 안내문이 아니라 양식을 본떠 만든 예시입니다(testset.jsonl). 자동 채점은 사실·숫자·용어만 보며, 뜻이 맞는지는 아래 답을 사람이 읽고 확인해야 합니다.", "",
+         "| 항목 | " + " | ".join(names[m] for m in modes) + " |", "| --- |" + " --- |" * len(modes)]
+    for k in results[modes[0]]["summary"]:
+        L.append(f"| {k} | " + " | ".join(str(results[m]["summary"][k]) for m in modes) + " |")
+    for m in modes:
+        L += ["", f"## {names[m]}: 문서별"]
+        for r in results[m]["rows"]:
+            miss = [f["label"] for f in r["facts"] if not f["ok"]]
+            L += ["", f"### {r['id']} ({r['kind']}) {'통과' if r['gate'] else '탈락'}",
+                  f"- 빠진 사실: {', '.join(miss) or '없음'} / 지어낸 숫자: {', '.join(r['unverified']) or '없음'} / 남은 어려운 말: {', '.join(r['terms_left']) or '없음'}",
+                  f"- 요약: {r['summary'] or r.get('raw', '')[:300]}"] + [f"  - {p}" for p in r["points"]]
+    open(os.path.join(outdir, "report.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")
+    print("\n".join(L[:14]))
+    print("\n결과 파일:", outdir)
+
+
+if __name__ == "__main__":
+    main()

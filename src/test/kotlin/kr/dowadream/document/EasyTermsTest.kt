@@ -1,0 +1,31 @@
+package kr.dowadream.document
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class EasyTermsTest {
+    @Test
+    fun `문서에 나온 말만 고름`() {
+        val found = EasyTerms.find("검사 전일 21시 이후 금식하시고 신분증을 지참하여 내원하시기 바랍니다.").map { it.first }
+        assertEquals(setOf("전일", "금식", "신분증", "지참", "내원"), found.toSet())
+    }
+
+    @Test
+    fun `2글자 말은 낱말 속에 있으면 안 고름`() {
+        // "계좌"는 낱말 첫머리, "미납"은 "추가미납" 속이라 안 고름
+        val found = EasyTerms.find("계좌로 추가미납분을").map { it.first }
+        assertTrue("계좌" in found)
+        assertTrue("미납" !in found)
+    }
+
+    @Test
+    fun `나온 말이 없으면 빈 글`() {
+        assertEquals("", EasyTerms.hint("안녕하세요"))
+    }
+
+    @Test
+    fun `지시문 파일을 읽음`() {
+        assertTrue(DocumentExplainer.SYSTEM_PROMPT.startsWith("너는 노원구 어르신께"))
+    }
+}
