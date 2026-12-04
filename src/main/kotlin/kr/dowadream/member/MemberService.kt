@@ -33,6 +33,13 @@ class MemberService(private val memberRepository: MemberRepository) {
     }
 
     @Transactional
+    fun rename(memberId: Long, nickname: String): Member {
+        val member = active(memberId)
+        member.nickname = nickname.trim()
+        return member
+    }
+
+    @Transactional
     fun withdraw(memberId: Long) {
         val member = active(memberId)
         member.deletedAt = Instant.now()

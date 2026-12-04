@@ -58,6 +58,10 @@ app:
   mail:
     # 보내는 사람 주소. 비어 있으면 SPRING_MAIL_USERNAME
     from: ${MAIL_FROM:}
+  # 운영자 계정(관리자 페이지 /admin). 둘 다 있으면 서버를 켤 때 계정을 만들거나 비밀번호를 이 값으로 맞춥니다.
+  admin:
+    bootstrap-login: ${ADMIN_BOOTSTRAP_LOGIN:}
+    bootstrap-password: ${ADMIN_BOOTSTRAP_PASSWORD:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
 
