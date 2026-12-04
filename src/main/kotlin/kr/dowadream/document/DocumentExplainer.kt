@@ -59,8 +59,11 @@ class DocumentExplainer(
             val content = callOllama(text.trim())
             val json = runCatching { objectMapper.readTree(content) }.getOrNull()
                 ?: throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답을 읽지 못했어요. 다시 눌러 주세요.")
-            val summary = dropEchoParens(json.path("summary").asString("").trim())
-            val points = json.path("points").let { arr -> (0 until arr.size()).map { dropEchoParens(arr[it].asString("").trim()) } }.filter { it.isNotEmpty() }
+            val (summary, points) = tidy(
+                text,
+                json.path("summary").asString("").trim(),
+                json.path("points").let { arr -> (0 until arr.size()).map { arr[it].asString("").trim() } },
+            )
             if (summary.isEmpty() && points.isEmpty()) {
                 throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답이 비어 있어요. 다시 눌러 주세요.")
             }
@@ -151,6 +154,16 @@ class DocumentExplainer(
         }
 
         private val ECHO_PAREN = Regex("""([\p{L}\p{N}]+)\s*\(([^()]*)\)""")
+
+        private val LINK = Regex("""(https?://|www\.)\S+|[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/\S*""", RegexOption.IGNORE_CASE)
+
+        /** 답 다듬기: 괄호 되풀이를 지우고, 의심 문자면 링크 주소를 뺀다 (채점에서 사기 주소를 한 줄로 옮긴 일이 있음) */
+        internal fun tidy(source: String, summary: String, points: List<String>): Pair<String, List<String>> {
+            val scam = EasyTerms.isMoneyRequest(source)
+            val s = dropEchoParens(summary).let { if (scam) LINK.replace(it, "링크") else it }
+            val p = points.map { dropEchoParens(it) }.filter { it.isNotEmpty() && !(scam && LINK.containsMatchIn(it)) }
+            return s to p
+        }
 
         /** "대상포진(대상포진)"처럼 괄호에 같은 말을 되풀이한 것을 지운다. 지시문으로는 안 막혔다(채점 결과) */
         internal fun dropEchoParens(s: String): String =

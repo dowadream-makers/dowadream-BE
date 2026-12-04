@@ -46,4 +46,14 @@ class DocumentExplainerTest {
         assertEquals("금식(아무것도 드시지 않기)하세요.", DocumentExplainer.dropEchoParens("금식(아무것도 드시지 않기)하세요."))
         assertEquals("밤 9시(21시)", DocumentExplainer.dropEchoParens("밤 9시(21시)"))
     }
+
+    @Test
+    fun `의심 문자 답에선 링크 주소를 뺌`() {
+        val scam = "환급금이 미수령입니다. 아래 링크에서 계좌번호와 비밀번호를 입력하세요. http://nhis-refund.co/kr"
+        val (s, p) = DocumentExplainer.tidy(scam, "nhis-refund.co/kr 링크가 적힌 문자예요.", listOf("링크 주소는 http://nhis-refund.co/kr 입니다.", "링크는 누르지 마세요."))
+        assertEquals("링크 링크가 적힌 문자예요.", s)
+        assertEquals(listOf("링크는 누르지 마세요."), p)
+        val bill = "가상계좌 및 위택스(www.wetax.go.kr)로 납부 가능"
+        assertEquals(listOf("위택스(www.wetax.go.kr)로 내도 돼요."), DocumentExplainer.tidy(bill, "", listOf("위택스(www.wetax.go.kr)로 내도 돼요.")).second)
+    }
 }
