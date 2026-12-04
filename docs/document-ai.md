@@ -91,3 +91,4 @@ python3 run_eval.py --limit 3       # 빨리 확인
 
 1. **지금 바로 (코드 한 곳)**: `SYSTEM_PROMPT` 문장, `OLLAMA_MODEL`, 온도(`options.temperature`). 바꾸면 위 "확인" 예시와 실제 안내문 몇 장으로 다시 봅니다.
 2. **파인튜닝 (계획)**: 개인정보를 지운 실제 안내문 → 쉬운 글 쌍을 팀이 직접 모아(서버는 글자를 저장하지 않으므로 자동으로 모이지 않음) LoRA로 학습하고, 결과를 Ollama 모델로 만들어 `OLLAMA_MODEL`에 넣습니다. 맥에서 학습할 도구(예: mlx-lm)가 Gemma 4를 지원하는지는 **해 보기 전에 확인이 필요합니다.**
+- 모든 API 요청 본문은 6MB까지(`common/BodySizeLimitFilter.kt`, 넘으면 413). 큰 본문으로 서버 메모리를 채우지 못하게. 탈퇴한 회원의 토큰으로는 AI 풀이를 못 씀(401).

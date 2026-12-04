@@ -2,6 +2,10 @@ package kr.dowadream.document
 
 import com.sun.net.httpserver.HttpServer
 import kr.dowadream.auth.MemberTokens
+import kr.dowadream.member.AuthProvider
+import kr.dowadream.member.Member
+import kr.dowadream.member.MemberService
+import org.mockito.Mockito
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -38,7 +42,9 @@ class DocumentStreamTest {
     fun `조각마다 delta를 보내고 끝에 result를 보냄`() {
         val explainer = DocumentExplainer("http://127.0.0.1:${fakeOllama.address.port}", "gemma4:12b", mapper)
         val tokens = MemberTokens("x".repeat(40), mapper)
-        val mvc = MockMvcBuilders.standaloneSetup(DocumentController(explainer, tokens, DocumentUsage(), mapper)).build()
+        val members = Mockito.mock(MemberService::class.java)
+        Mockito.`when`(members.me(1L)).thenReturn(Member(id = 1, nickname = "시험", authProvider = AuthProvider.LOCAL, providerId = "p"))
+        val mvc = MockMvcBuilders.standaloneSetup(DocumentController(explainer, tokens, members, DocumentUsage(), mapper)).build()
         val started = mvc.perform(
             post("/api/documents/explain-image/stream")
                 .header("Authorization", "Bearer ${tokens.issue(1)}")

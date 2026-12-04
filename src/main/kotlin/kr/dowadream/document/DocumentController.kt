@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import kr.dowadream.auth.MemberTokens
+import kr.dowadream.member.MemberService
 import kr.dowadream.common.ErrorResponse
 import kr.dowadream.config.OpenApiConfig
 import org.springframework.http.HttpHeaders
@@ -30,6 +31,7 @@ import tools.jackson.databind.ObjectMapper
 class DocumentController(
     private val explainer: DocumentExplainer,
     private val memberTokens: MemberTokens,
+    private val memberService: MemberService,
     private val usage: DocumentUsage,
     private val objectMapper: ObjectMapper,
 ) {
@@ -58,7 +60,7 @@ class DocumentController(
         @RequestHeader("Authorization") authorization: String,
         @Valid @RequestBody req: DocumentExplainRequest,
     ): DocumentExplainResponse {
-        usage.take(memberTokens.memberIdFrom(authorization))
+        usage.take(activeMemberId(authorization))
         return explainer.explain(req.text)
     }
 
@@ -81,7 +83,7 @@ class DocumentController(
         @RequestHeader("Authorization") authorization: String,
         @Valid @RequestBody req: DocumentImageRequest,
     ): DocumentExplainResponse {
-        usage.take(memberTokens.memberIdFrom(authorization))
+        usage.take(activeMemberId(authorization))
         return explainer.explainImage(req.image.substringAfter("base64,"))
     }
 
@@ -101,7 +103,7 @@ class DocumentController(
         @RequestHeader("Authorization") authorization: String,
         @Valid @RequestBody req: DocumentImageRequest,
     ): ResponseEntity<StreamingResponseBody> {
-        usage.take(memberTokens.memberIdFrom(authorization))
+        usage.take(activeMemberId(authorization))
         val image = req.image.substringAfter("base64,")
         val body = StreamingResponseBody { out ->
             fun send(event: Any) {
@@ -121,4 +123,7 @@ class DocumentController(
             .header("X-Accel-Buffering", "no") // 중간 프록시가 모아 두지 않게
             .body(body)
     }
+
+    /** 탈퇴한 회원의 토큰으로는 못 쓰게 */
+    private fun activeMemberId(authorization: String): Long = memberService.me(memberTokens.memberIdFrom(authorization)).id!!
 }
