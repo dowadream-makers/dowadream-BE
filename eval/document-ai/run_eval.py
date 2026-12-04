@@ -126,7 +126,7 @@ def norm(s):
 
 def call(ollama, model, text, glossary):
     body = {"model": model, "stream": False, "think": False, "keep_alive": "30m", "format": SCHEMA,
-            "options": {"temperature": 0.2},
+            "options": {"temperature": 0.2, "num_ctx": 12288},
             "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                          {"role": "user", "content": (hint(text) if glossary else "") + f"<문서>\n{text}\n</문서>"}]}
     req = urllib.request.Request(ollama.rstrip("/") + "/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})

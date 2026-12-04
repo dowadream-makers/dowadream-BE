@@ -119,7 +119,8 @@ class DocumentExplainer(
             "keep_alive" to "30m",
             "format" to schema,
             // num_predict: 답이 끝없이 길어지는 것만 막는 상한 (보통 300~900토큰)
-            "options" to mapOf("temperature" to 0.2, "num_predict" to MAX_OUTPUT_TOKENS),
+            // num_ctx: 기본 32K 대신 12K로 맥미니 메모리(대화 기억 공간)를 덜 씀. 지시문+용어 풀이+글자 4,000자+답을 넉넉히 담는 크기
+            "options" to mapOf("temperature" to 0.2, "num_predict" to MAX_OUTPUT_TOKENS, "num_ctx" to CONTEXT_TOKENS),
             "messages" to listOf(
                 mapOf("role" to "system", "content" to SYSTEM_PROMPT),
                 user,
@@ -175,6 +176,7 @@ class DocumentExplainer(
         const val MAX_CHARS = 4000
         private const val MAX_WAITING = 5
         private const val MAX_OUTPUT_TOKENS = 1500
+        private const val CONTEXT_TOKENS = 12288
 
         private val RESPONSE_SCHEMA = mapOf(
             "type" to "object",
