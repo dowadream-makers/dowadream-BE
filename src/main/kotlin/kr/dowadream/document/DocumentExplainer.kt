@@ -52,6 +52,10 @@ class DocumentExplainer(
 
     fun explain(text: String): DocumentExplainResponse {
         if (ollamaUrl.isBlank()) throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI 풀어 쓰기가 아직 켜져 있지 않아요.")
+        // 줄이 너무 길면 기다리게 하지 않고 바로 돌려보냄 (서버 일꾼이 모두 기다리느라 다른 화면까지 느려지지 않게)
+        if (slot.queueLength >= MAX_WAITING) {
+            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금 AI를 쓰는 분이 많아요. 잠시 뒤에 다시 눌러 주세요.")
+        }
         if (!slot.tryAcquire(60, TimeUnit.SECONDS)) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금 다른 분 문서를 풀고 있어요. 잠시 뒤에 다시 눌러 주세요.")
         }
@@ -101,6 +105,7 @@ class DocumentExplainer(
 
     companion object {
         const val MAX_CHARS = 4000
+        private const val MAX_WAITING = 5
 
         private val RESPONSE_SCHEMA = mapOf(
             "type" to "object",

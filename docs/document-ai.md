@@ -47,6 +47,7 @@ cd ~/dowadream-server && docker compose up -d
 ```bash
 curl -s https://<서버 주소>/api/documents/ai-status     # {"available":true}
 curl -s -X POST https://<서버 주소>/api/documents/explain \
+  -H 'Authorization: Bearer <회원 토큰>' \
   -H 'Content-Type: application/json' \
   -d '{"text":"재검사 기간: 2026. 12. 15.(화) ~ 2026. 12. 31.(목)\n검사 전일 21시 이후 금식하시고, 신분증을 지참하여 내원하시기 바랍니다."}'
 ```
