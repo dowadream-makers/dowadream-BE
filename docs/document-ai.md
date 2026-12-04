@@ -63,7 +63,7 @@ Swagger의 "문서 쉽게 보기" 묶음에서도 시험할 수 있습니다.
 
 ## 용어 사전
 
-`src/main/resources/document-ai/easy-terms.tsv`(어려운 말, 쉬운 말, 출처를 탭으로 구분)에서 문서에 실제로 나온 말만 최대 40개 골라 `<용어 풀이>`로 문서 앞에 붙입니다(`EasyTerms`). 처음 119개는 앱 사전(dowadream-fe `easyDoc.ts`)에서 옮겼습니다. 줄을 더하면 다음 배포부터 반영됩니다.
+`src/main/resources/document-ai/easy-terms.tsv`(어려운 말, 쉬운 말, 출처를 탭으로 구분)에서 문서에 실제로 나온 말만 최대 40개 골라 `<용어 풀이>`로 문서 앞에 붙입니다(`EasyTerms`). 처음 119개는 앱 사전(dowadream-fe `easyDoc.ts`)에서 옮겼습니다. 국립국어원 「쉽고 바른 공공언어 쓰기 평가용 용어 목록」(공공데이터포털 15130006, 공공누리 제1유형 출처표시) 1629개를 더했습니다. 줄을 더하면 다음 배포부터 반영됩니다.
 
 ## 채점 (`eval/document-ai`)
 
