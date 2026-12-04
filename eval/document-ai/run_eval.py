@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, "..", "..", "src", "main", "resources", "document-ai")
 SYSTEM_PROMPT = open(os.path.join(RES, "system-prompt.txt"), encoding="utf-8").read().strip()
 MAX_TERMS = 40
-GUIDE = "위 풀이는 뜻을 알려 주는 참고야. 문서에 이 말이 나오면 쉬운 말로 바꿔 쓰되, 병 이름·검사 이름·서류 이름은 원래 말을 남기고 괄호에 풀이를 붙여. 풀이를 넣어 문장이 어색해지면 문장을 새로 써."  # EasyTerms.GUIDE 와 같게
+GUIDE = "위 풀이를 참고해서 이 말들을 쉬운 말로 바꿔 써. 괄호로 덧붙이지 말고 바꿔 쓰는 게 기본이야. 병 이름·검사 이름·약 이름·서류 이름만 원래 말을 남기고 괄호에 짧게 풀이를 붙여. 풀이를 넣어 문장이 길거나 어색해지면 문장을 새로 써."  # EasyTerms.GUIDE 와 같게
 SCHEMA = {"type": "object", "properties": {"summary": {"type": "string"}, "points": {"type": "array", "items": {"type": "string"}}}, "required": ["summary", "points"]}
 
 
@@ -113,7 +113,8 @@ def score(doc, content):
         points = [str(p).strip() for p in j.get("points", []) if str(p).strip()]
     except Exception:
         return {"json_ok": False, "facts": [], "facts_ok": 0, "facts_total": len(doc["facts"]), "gate": False,
-                "unverified": [], "terms_left": [], "avg_len": 0, "summary": "", "points": [], "raw": content}
+                "unverified": [], "terms_left": [], "avg_len": 0, "sentences": 0, "haeyo": 0, "long": 0, "parens": 0,
+                "summary": "", "points": [], "raw": content}
     all_text = norm(" ".join([summary] + points))
     facts = [{"label": f["label"], "ok": any(norm(a) in all_text for a in f["any"])} for f in doc["facts"]]
     outs = [summary] + points
@@ -122,9 +123,15 @@ def score(doc, content):
     terms_left = [t for t, _ in find_terms(doc["text"]) if any(occurs(re.sub(re.escape(t) + r"\s*\(", "", o), t) for o in outs)]
     lens = [len(p) for p in points] or [0]
     ok = sum(f["ok"] for f in facts)
+    # 어르신이 읽기 쉬운지: 해요체로 끝난 문장, 40자 넘는 긴 문장, 글자 풀이 괄호(숫자만 든 "(21시)" 같은 건 빼고)
+    haeyo = sum(1 for o in outs if re.search(r"요[.!?]?$", o))
+    long_ = sum(1 for p in points if len(p) > 40)
+    parens = sum(1 for o in outs for c in re.findall(r"\(([^)]*)\)", o)
+                 if re.search(r"[가-힣A-Za-z]", c) and not re.fullmatch(r"[\d\s:.,~\-]+(시|분|원|일|%)?(\s*\d+분)?|[월화수목금토일]", c.strip()))
     return {"json_ok": True, "facts": facts, "facts_ok": ok, "facts_total": len(facts),
             "gate": ok == len(facts) and not unv, "unverified": unv, "terms_left": terms_left,
             "terms_in_doc": len(find_terms(doc["text"])), "avg_len": round(sum(lens) / len(lens), 1),
+            "sentences": len(outs), "haeyo": haeyo, "long": long_, "parens": parens,
             "summary": summary, "points": points}
 
 
@@ -139,6 +146,9 @@ def summarize(rows):
             "어려운 말이 그대로 남은 수": f"{left}/{terms_total}",
             "JSON 실패": sum(1 for r in rows if not r["json_ok"]),
             "한 문장 평균 글자 수": round(sum(r["avg_len"] for r in rows) / n, 1) if n else 0,
+            "해요체로 끝난 문장": f"{sum(r['haeyo'] for r in rows)}/{sum(r['sentences'] for r in rows)}",
+            "40자 넘는 긴 문장": sum(r["long"] for r in rows),
+            "글자 풀이 괄호 수": sum(r["parens"] for r in rows),
             "평균 걸린 시간(초)": round(sum(r["sec"] for r in rows) / n, 1) if n else 0}
 
 
@@ -181,7 +191,7 @@ def main():
         for r in results[m]["rows"]:
             miss = [f["label"] for f in r["facts"] if not f["ok"]]
             L += ["", f"### {r['id']} ({r['kind']}) {'통과' if r['gate'] else '탈락'}",
-                  f"- 빠진 사실: {', '.join(miss) or '없음'} / 지어낸 숫자: {', '.join(r['unverified']) or '없음'} / 남은 어려운 말: {', '.join(r['terms_left']) or '없음'}",
+                  f"- 빠진 사실: {', '.join(miss) or '없음'} / 지어낸 숫자: {', '.join(r['unverified']) or '없음'} / 남은 어려운 말: {', '.join(r['terms_left']) or '없음'} / 긴 문장 {r['long']} · 괄호 {r['parens']}",
                   f"- 요약: {r['summary'] or r.get('raw', '')[:300]}"] + [f"  - {p}" for p in r["points"]]
     open(os.path.join(outdir, "report.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")
     print("\n".join(L[:14]))

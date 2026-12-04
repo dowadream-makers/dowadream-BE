@@ -9,7 +9,7 @@ object EasyTerms {
     const val MAX_TERMS = 40
 
     /** 풀이를 그대로 끼워 넣으면 문장이 어색해지거나 병 이름이 사라지는 일이 있어(채점 결과) 덧붙여 쓰게 한다 */
-    const val GUIDE = "위 풀이는 뜻을 알려 주는 참고야. 문서에 이 말이 나오면 쉬운 말로 바꿔 쓰되, 병 이름·검사 이름·서류 이름은 원래 말을 남기고 괄호에 풀이를 붙여. 풀이를 넣어 문장이 어색해지면 문장을 새로 써."
+    const val GUIDE = "위 풀이를 참고해서 이 말들을 쉬운 말로 바꿔 써. 괄호로 덧붙이지 말고 바꿔 쓰는 게 기본이야. 병 이름·검사 이름·약 이름·서류 이름만 원래 말을 남기고 괄호에 짧게 풀이를 붙여. 풀이를 넣어 문장이 길거나 어색해지면 문장을 새로 써."
 
     val terms: List<Pair<String, String>> by lazy {
         val stream = javaClass.getResourceAsStream("/document-ai/easy-terms.tsv") ?: return@lazy emptyList()
