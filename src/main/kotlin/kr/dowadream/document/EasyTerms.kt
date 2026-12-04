@@ -9,7 +9,7 @@ object EasyTerms {
     const val MAX_TERMS = 40
 
     /** 풀이를 그대로 끼워 넣으면 문장이 어색해지거나 병 이름이 사라지는 일이 있어(채점 결과) 덧붙여 쓰게 한다 */
-    const val GUIDE = "위 풀이를 참고해서 이 말들을 쉬운 말로 바꿔 써. 괄호로 덧붙이지 말고 바꿔 쓰는 게 기본이야. 병 이름·검사 이름·약 이름·서류 이름만 원래 말을 남기고 괄호에 짧게 풀이를 붙여. 풀이를 넣어 문장이 길거나 어색해지면 문장을 새로 써. 풀이가 있어도 지킬 것이 먼저야. 돈·계좌·링크를 요구하는 문자라면 summary에 보낸 곳·보낸 사람을 사실로 쓰지 마."
+    const val GUIDE = "위 풀이를 참고해서 이 말들을 쉬운 말로 바꿔 써. 괄호로 덧붙이지 말고 바꿔 쓰는 게 기본이야. 병 이름·검사 이름·약 이름·서류 이름만 원래 말을 남기고 괄호에 짧게 풀이를 붙여. 풀이를 넣어 문장이 길거나 어색해지면 문장을 새로 써. 풀이가 있어도 지킬 것이 먼저야."
 
     val terms: List<Pair<String, String>> by lazy {
         val stream = javaClass.getResourceAsStream("/document-ai/easy-terms.tsv") ?: return@lazy emptyList()
@@ -26,8 +26,15 @@ object EasyTerms {
     fun find(text: String, max: Int = MAX_TERMS): List<Pair<String, String>> =
         terms.filter { (term, _) -> occurs(text, term) }.take(max)
 
-    /** AI에게 문서와 함께 줄 글. 나온 말이 없으면 빈 글 */
+    /**
+     * 비밀번호·인증번호를 넣거나 보내라는 글. 용어 풀이를 붙이면 의심 문자의 보낸 사람을 사실처럼 쓰는 일이 늘어(채점 결과) 이런 글엔 붙이지 않는다.
+     * "비밀번호를 요구하지 않습니다" 같은 기관 안내문의 주의 문구는 해당하지 않는다.
+     */
+    private val MONEY_REQUEST = Regex("""(비밀번호|인증번호)[을를]?\s*(좀\s*)?(입력|보내|알려)""")
+
+    /** AI에게 문서와 함께 줄 글. 나온 말이 없거나 의심 문자로 보이면 빈 글 */
     fun hint(text: String): String {
+        if (MONEY_REQUEST.containsMatchIn(text)) return ""
         val found = find(text)
         if (found.isEmpty()) return ""
         return found.joinToString("\n", prefix = "<용어 풀이>\n", postfix = "\n</용어 풀이>\n$GUIDE\n\n") { (t, e) -> "- $t: $e" }
