@@ -9,7 +9,7 @@
 | [document-ai.md](document-ai.md) | 문서 쉽게 보기의 로컬 AI(맥미니 Ollama) 설치·모델·튜닝 | BE, 서버 담당 |
 | [backend-roadmap.md](backend-roadmap.md) | 백엔드 고도화 계획 (노원구 공공데이터, 필터, 진료시간, 관리자, 시연 SSE) | BE, 팀 |
 
-- 실행 중인 서버의 자동 문서(Swagger): https://dowadream-api.stdiodh.cloud/swagger-ui/index.html (로컬: http://localhost:8080/swagger-ui/index.html). 원본 JSON은 `/v3/api-docs`
+- 실행 중인 서버의 자동 문서(Swagger): https://dowadream-api.stdiodh.cloud/swagger-ui/index.html (로컬: http://localhost:8080/swagger-ui/index.html). 원본 JSON은 `/v3/api-docs`. 둘 다 아이디·비밀번호(서버 .env의 DOCS_USERNAME·DOCS_PASSWORD)를 물어봅니다
 - 전체 설계: 프로젝트 공유 폴더 `architecture/software-architecture-plan.md`
 - 화면 기준: 최종 시안 `ux-v9/dowadream-final-screens.html` (화면 번호 01~18)
 

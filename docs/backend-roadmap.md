@@ -174,7 +174,8 @@ CREATE TABLE sync_run (
 
 | 경로 | 권한 |
 |---|---|
-| `/api/hospitals/**`, `/api/symptoms`, `/actuator/health`, Swagger | 누구나 |
+| `/api/hospitals/**`, `/api/symptoms`, `/actuator/health` | 누구나 |
+| Swagger(`/swagger-ui/**`, `/v3/api-docs/**`) | 문서용 아이디·비밀번호(DOCS_USERNAME·DOCS_PASSWORD) |
 | `/api/devices/*/reports`, `/frames` | 장치 키 필터 (`X-Device-Key`) — 지금 서비스 안의 검사를 Security 필터로 옮김 |
 | `/api/admin/login` | 누구나 (5분에 5번 실패하면 잠금 [추정]) |
 | `/api/admin/**` | `ROLE_HOSPITAL_ADMIN` (자기 병원만) / `ROLE_SUPER_ADMIN` (팀, 전체 + 동기화 실행) |

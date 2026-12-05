@@ -70,6 +70,11 @@ app:
   document-ai:
     ollama-url: ${OLLAMA_URL:}
     model: ${OLLAMA_MODEL:gemma4:12b}
+  # API 문서(Swagger 화면·/v3/api-docs)를 여는 아이디·비밀번호. 둘 중 하나라도 비어 있으면 문서가 닫힙니다(404).
+  # 로컬에서 보려면 .env에 DOCS_USERNAME·DOCS_PASSWORD를 넣으세요.
+  docs:
+    username: ${DOCS_USERNAME:}
+    password: ${DOCS_PASSWORD:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
 
