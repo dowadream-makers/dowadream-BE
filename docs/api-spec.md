@@ -146,7 +146,7 @@
 
 `V9__demo_hospital_induk.sql`이 이 병원을 `인덕대학교`(서울특별시 노원구 초안산로 12, 37.63139, 127.05474, 내과, 전화번호 없음)로 바꿉니다. is_demo라 공공데이터 동기화가 건드리지 않고, 화면에는 '시연' 표시가 붙습니다.
 
-시연이 끝나면 아래를 새 마이그레이션(예: `V10__remove_demo_device.sql`)으로 넣어 main에 푸시합니다. 맥미니 자동 배포가 적용합니다.
+시연이 끝나면 아래를 새 마이그레이션(예: `V11__remove_demo_device.sql`)으로 넣어 main에 푸시합니다. 맥미니 자동 배포가 적용합니다.
 
 ```sql
 DELETE FROM device_report WHERE device_id = 'demo-1';
