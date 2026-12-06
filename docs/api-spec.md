@@ -11,7 +11,8 @@
 | ✅ | `GET /api/hospitals` | 병원 목록 (진료과·이름·id로 거르기, 거리순) | 06, 07, 15 |
 | ✅ | `GET /api/hospitals/{id}` | 병원 하나 | 08, 09, 10 |
 | ✅ | `GET /api/symptoms` | 증상 칩과 진료과 안내 | 03, 04, 06 안내 줄 |
-| ✅ | `POST /api/devices/{deviceId}/reports` | 장치 1분 집계 보고 | ESP32 |
+| ✅ | `POST /api/devices/{deviceId}/reports` | 장치 보고 (평소 60초, 시연 10초마다) | ESP32 |
+| ✅ | `GET /api/devices/{deviceId}/status` | 시연 장치 실시간 현황과 최근 보고 10개 (로그인 없이, 시연 병원 장치만) | 01 홈 |
 | ✅ | `GET /api/auth/providers` | 키가 설정된 소셜 로그인 목록 | 14 |
 | ✅ | `GET /api/auth/{google\|kakao\|naver}/start`, `/callback` | 소셜 로그인 (브라우저 이동, JSON 아님) | 14 |
 | ✅ | `GET /api/auth/login-id/available`, `POST /api/auth/signup`, `/login` | 아이디·비밀번호 가입·로그인 ([account-login.md](account-login.md)) | 14 |
@@ -111,28 +112,37 @@
 
 ## ✅ POST /api/devices/{deviceId}/reports
 
-장치(ESP32)의 1분 집계 보고. **이 API만 JSON이 snake_case**입니다.
+출입 감지 장치(ESP32-S3)의 보고. 형식은 펌웨어(dowadream-arduino `firmware/radar_wifi/reporter.h`) 기본 형식 그대로이고, 장치를 보조배터리로 옮긴 뒤에는 펌웨어를 다시 올리지 않으므로 **바꾸지 않습니다**. 계산 방식은 서버의 `device.mode`로 바꿉니다.
 
 헤더: `X-Device-Key: <장치 키>` (없거나 틀리면 `401`)
 
 ```json
-{
-  "measured_at": "2026-12-07T10:31:00+09:00",
-  "people_now": 4,
-  "people_avg": 3.6,
-  "people_max": 5,
-  "dwell_over_30s": 4,
-  "rssi": -58,
-  "fw": "0.3.1",
-  "seq": 812
-}
+{"deviceId":"demo-1","seq":42,"measuredAt":"2026-12-06T04:40:00Z","avgWaiting":1.50,"maxWaiting":2,"samples":10,"people":2,"inZone":2,"waiting":1}
 ```
 
-응답 `200`: `{ "ok": true, "demo_mode": false }`
+- 대기 인원 = 대기 구역 안에 일정 시간(평소 30초, 보드 `demo` 모드 3초) 이상 머문 사람. `avgWaiting`·`maxWaiting`은 보고 주기 동안 1초마다 잰 값의 평균·최대, `people`·`inZone`·`waiting`은 보낼 때의 순간 값.
+- `measuredAt`은 UTC. 장치가 시각을 모르면 `null` → 받은 시각으로 채움.
+- 필수: `avgWaiting`, `maxWaiting`, `waiting`. 음수면 `400`. 본문 `deviceId`가 주소와 다르면 `400`.
 
-- 받으면 최근 3분 `people_avg` 평균 × 병원 보정계수(기본 0.8)를 반올림해 그 병원의 센서 대기 인원으로 저장합니다.
-- `demo_mode`가 true면 장치는 1초마다 `/frames`를 보냅니다(예정, 지금은 항상 false).
+응답 `200`: `{ "ok": true, "duplicate": false, "sensorWaiting": 2 }`
+
+- 병원 센서 대기 인원: `NORMAL`은 최근 3분(집계 시각 기준) `avgWaiting` 평균 × 병원 보정계수(기본 0.8) 반올림, `DEMO`는 방금 온 `avgWaiting` 반올림(보정 없음).
+- 같은 `seq`·같은 값이 다시 오면(장치 재전송) 저장하지 않고 `duplicate: true`로 200.
+- `measuredAt`이 3분보다 오래된 보고(쌓였다 늦게 온 것)는 기록만 하고 지금 값은 바꾸지 않음.
+- 장치는 2xx면 성공, 5xx·연결 실패면 쌓았다 재전송, 4xx면 버립니다.
 - 등록되지 않은 `deviceId`면 `404`.
+
+## ✅ GET /api/devices/{deviceId}/status
+
+홈 화면 실시간 카드용. 로그인 없이 볼 수 있고 **시연 병원(is_demo)에 붙은 장치만** 응답합니다(그 밖은 `404`).
+
+응답 `200`: `{ deviceId, mode, hospitalId, hospitalName, lastSeenAt, online(마지막 보고 3분 이내), recent: [{ seq, measuredAt, receivedAt, avgWaiting, maxWaiting, waiting, inZone, people, samples }] }` (최신 먼저 10개)
+
+화면에 보이는 대기 인원은 병원 API의 `waiting`(관리자 입력이 30분 동안 우선)을 씁니다.
+
+## 시연 장치
+
+`V8__device_live_report.sql`이 시연 병원 `도와드림 시연 의원`(is_demo, 보정계수 1.0)과 장치 `demo-1`(mode `DEMO`)을 만듭니다. 장치 키 원문은 저장소에 없고 해시만 있습니다(키는 보드 설정 화면에만 넣음).
 
 ---
 

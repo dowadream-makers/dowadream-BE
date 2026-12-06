@@ -2,6 +2,8 @@ package kr.dowadream.device
 
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
@@ -23,9 +25,20 @@ class Device(
     var lastSeenAt: Instant? = null,
     var lastRssi: Int? = null,
     var fwVersion: String? = null,
+    /** 대기 인원 계산 방식. 펌웨어를 다시 올리지 않고 서버에서 바꾼다 */
+    @Enumerated(EnumType.STRING)
+    var mode: DeviceMode = DeviceMode.NORMAL,
 )
 
-/** 장치가 1분마다 보내는 집계값 원본 */
+enum class DeviceMode {
+    /** 최근 3분 평균 대기 인원 × 병원 보정계수 */
+    NORMAL,
+
+    /** 시연: 방금 온 보고의 평균 대기 인원을 반올림해 그대로 (보정 없음) */
+    DEMO,
+}
+
+/** 장치가 보고 주기(평소 60초, 시연 10초)마다 보내는 집계값 원본 */
 @Entity
 @Table(name = "device_report")
 class DeviceReport(
@@ -40,11 +53,22 @@ class DeviceReport(
     @Column(name = "dwell_over_30s")
     var dwellOver30s: Int,
     var receivedAt: Instant = Instant.now(),
+    var seq: Long? = null,
+    var samples: Int? = null,
+    var people: Int? = null,
+    var inZone: Int? = null,
+    /** false면 장치가 시각을 몰라 받은 시각으로 채운 값 */
+    var measuredAtFromDevice: Boolean = true,
 )
 
 interface DeviceRepository : JpaRepository<Device, String>
 
 interface DeviceReportRepository : JpaRepository<DeviceReport, Long> {
-    @Query("SELECT AVG(r.peopleAvg) FROM DeviceReport r WHERE r.deviceId = :deviceId AND r.receivedAt >= :since")
-    fun averagePeopleSince(deviceId: String, since: Instant): Double?
+    /** 집계 시각 기준 (늦게 도착한 재전송분이 '지금' 평균에 섞이지 않게) */
+    @Query("SELECT AVG(r.peopleAvg) FROM DeviceReport r WHERE r.deviceId = :deviceId AND r.measuredAt >= :since")
+    fun averagePeopleSince(deviceId: String, since: OffsetDateTime): Double?
+
+    fun findByDeviceIdAndSeq(deviceId: String, seq: Long): List<DeviceReport>
+
+    fun findTop10ByDeviceIdOrderByIdDesc(deviceId: String): List<DeviceReport>
 }

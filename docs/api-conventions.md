@@ -32,7 +32,7 @@
 
 - 요청·응답 본문은 모두 `application/json; charset=UTF-8`.
 - **필드 이름은 camelCase** (`specialistTotal`, `distanceM`).
-  - **예외: 장치(ESP32)가 보내고 받는 JSON만 snake_case** (`measured_at`, `people_avg`, `demo_mode`). 펌웨어와 하드웨어 계획서에 이미 정해 둔 모양이라 바꾸지 않습니다.
+  - 장치(ESP32) 보고도 camelCase입니다(2026-12-06 펌웨어 형식에 맞춰 snake_case에서 바꿈).
 - **성공 응답은 감싸지 않습니다.** 목록이면 배열 그대로, 하나면 객체 그대로 보냅니다.
   ```json
   [ { "id": 4, "name": "가상 바른정형외과의원", ... } ]
