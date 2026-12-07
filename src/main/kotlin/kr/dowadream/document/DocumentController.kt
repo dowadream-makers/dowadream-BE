@@ -91,7 +91,8 @@ class DocumentController(
         summary = "문서 사진 풀어 쓰기 (나오는 대로 흘려 보내기)",
         description = "explain-image와 같지만 text/event-stream으로 보냅니다. AI가 쓰는 글 조각을 `data: {\"delta\":\"...\"}`로 바로바로, " +
             "끝나면 `data: {\"result\":{explain-image 응답}}`, 중간에 실패하면 `data: {\"error\":{\"status\":503,\"message\":\"...\"}}`를 보냅니다. " +
-            "화면은 delta를 모아 AI가 읽은 글자를 미리 보여 줍니다. 사진은 저장하지 않습니다.",
+            "두 단계라 delta는 읽기 JSON(`{\"text\":...}`) 다음에 풀이 JSON(`{\"summary\":...,\"points\":[...]}`)이 이어집니다. " +
+            "화면은 delta를 모아 AI가 읽은 글자와 만들어지는 요약을 미리 보여 줍니다. 사진은 저장하지 않습니다.",
     )
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
     @ApiResponse(responseCode = "200", description = "이벤트 흐름 (오류도 흐름 안에서 error로 옴)")

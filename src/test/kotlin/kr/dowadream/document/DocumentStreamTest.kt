@@ -15,14 +15,22 @@ import java.net.InetSocketAddress
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** 가짜 Ollama가 답을 조각조각 보내면, 화면에 delta 여러 개와 마지막 result가 가는지 */
+/** 가짜 Ollama가 답을 조각조각 보내면, 화면에 delta 여러 개와 마지막 result가 가는지 (사진은 작은 모델이 읽고 → 큰 모델이 풀어 씀) */
 class DocumentStreamTest {
     private val mapper = JsonMapper.builder().build()
+    private val calls = mutableListOf<String>()
     private val fakeOllama = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/api/chat") { ex ->
-            val answer = """{"text":"검사 전일 21시 이후 금식","summary":"검사 안내예요.","points":["전날 밤 9시(21시)부터 굶으세요."]}"""
+            val req = mapper.readTree(ex.requestBody.readAllBytes())
+            calls += req.path("model").asString("")
+            val answer = if (req.toString().contains("\"images\"")) {
+                """{"text":"검사 전일 21시 이후 금식"}"""
+            } else {
+                """{"summary":"검사 안내예요.","points":["전날 밤 9시(21시)부터 굶으세요."]}"""
+            }
             ex.sendResponseHeaders(200, 0)
             ex.responseBody.use { out ->
                 answer.chunked(15).forEach { piece ->
@@ -56,5 +64,7 @@ class DocumentStreamTest {
         assertTrue(events.count { "\"delta\"" in it } > 3, body)
         assertContains(events.last(), "\"result\"")
         assertContains(events.last(), "검사 안내예요.")
+        assertContains(events.last(), "검사 전일 21시 이후 금식")
+        assertEquals(listOf("gemma4:e4b", "gemma4:12b"), calls)
     }
 }

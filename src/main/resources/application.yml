@@ -70,6 +70,8 @@ app:
   document-ai:
     ollama-url: ${OLLAMA_URL:}
     model: ${OLLAMA_MODEL:gemma4:12b}
+    # 사진 글자 옮겨 적기만 하는 작은 모델 (비우면 위 model이 읽기까지 함). 맥미니에 ollama pull gemma4:e4b 필요
+    read-model: ${OLLAMA_READ_MODEL:gemma4:e4b}
   # API 문서(Swagger 화면·/v3/api-docs)를 여는 아이디·비밀번호. 둘 중 하나라도 비어 있으면 문서가 닫힙니다(404).
   # 로컬에서 보려면 .env에 DOCS_USERNAME·DOCS_PASSWORD를 넣으세요.
   docs:

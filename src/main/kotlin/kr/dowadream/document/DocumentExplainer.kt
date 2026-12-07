@@ -27,6 +27,8 @@ class DocumentExplainer(
     private val objectMapper: ObjectMapper,
     /** 식약처 약 목록 (없으면 약 이름 확인을 하지 않음. 원문에 없던 약 이름 찾기는 목록 없이도 함) */
     private val drugCatalog: DrugCatalog? = null,
+    /** 사진 글자 옮겨 적기만 하는 작은 모델. 비우면 model이 읽기까지 함 (12/7 채점: e4b가 읽기 2배 빠르고 글자 오류 0~1%로 같음) */
+    @Value("\${app.document-ai.read-model:gemma4:e4b}") private val readModel: String = "gemma4:e4b",
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val restClient = RestClient.builder()
@@ -65,24 +67,34 @@ class DocumentExplainer(
 
     /**
      * 사진을 모델이 직접 읽고 풀어 씀 (휴대폰 글자 인식이 틀리는 문서용). 사진은 저장하지 않는다.
-     * 모델이 옮겨 적은 글자(text)도 돌려주어 화면이 날짜·전화번호를 뽑고, 답의 숫자를 그 글자와 비교한다.
+     * 두 단계: 작은 모델(readModel)이 글자만 옮겨 적고 → 그 글자를 explain과 똑같이(용어 풀이·약 확인 포함) 큰 모델이 풀어 씀.
+     * 12/7 맥미니 채점(사진 14건): 한 번에 하던 방식보다 요약이 빨리 나오고(6.7→4.0초) 핵심 사실 79→97%, 약 문서 1/3→3/3.
      */
-    fun explainImage(imageBase64: String): DocumentExplainResponse = withSlot {
-        val json = parse(callOllama(IMAGE_INSTRUCTION, imageBase64, IMAGE_RESPONSE_SCHEMA))
-        val text = json.path("text").asString("").trim()
+    fun explainImage(imageBase64: String): DocumentExplainResponse = explainImageStreaming(imageBase64) {}
+
+    /** explainImage와 같지만 AI가 쓰는 글을 나오는 대로 onDelta로 넘긴다. 읽기 단계 JSON({"text":..}) 다음에 풀이 단계 JSON({"summary":..})이 이어짐 */
+    fun explainImageStreaming(imageBase64: String, onDelta: (String) -> Unit): DocumentExplainResponse = withSlot {
+        val text = readImage(imageBase64, onDelta)
         if (text.isEmpty()) throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "사진에서 글자를 찾지 못했어요. 문서가 화면에 가득 차게 다시 찍어 주세요.")
+        val drugs = DrugCatalog.check(text, drugIndex())
+        val user = EasyTerms.hint(text) + DrugCatalog.hint(drugs) + "<문서>\n$text\n</문서>"
+        val json = parse(callOllamaStreaming(model, SYSTEM_PROMPT, user, null, RESPONSE_SCHEMA, CONTEXT_TOKENS, onDelta))
         respond(text, json, text)
     }
 
-    /**
-     * explainImage와 같지만 AI가 쓰는 글을 나오는 대로 onDelta로 넘긴다 (화면이 읽은 글자를 바로 보여 줘 기다림이 덜 지루하게).
-     * 맥미니에서 gemma4:12b는 초당 약 21토큰을 써서, 문서 글자를 옮겨 적는 데 대부분의 시간이 든다 (12/4 측정).
-     */
-    fun explainImageStreaming(imageBase64: String, onDelta: (String) -> Unit): DocumentExplainResponse = withSlot {
-        val json = parse(callOllamaStreaming(IMAGE_INSTRUCTION, imageBase64, IMAGE_RESPONSE_SCHEMA, onDelta))
-        val text = json.path("text").asString("").trim()
-        if (text.isEmpty()) throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "사진에서 글자를 찾지 못했어요. 문서가 화면에 가득 차게 다시 찍어 주세요.")
-        respond(text, json, text)
+    /** 사진 글자 옮겨 적기. 작은 모델이 없거나 실패하면 큰 모델로 한 번 더 */
+    private fun readImage(imageBase64: String, onDelta: (String) -> Unit): String {
+        val models = listOf(readModel.ifBlank { model }, model).distinct()
+        for ((i, m) in models.withIndex()) {
+            try {
+                val json = parse(callOllamaStreaming(m, READ_SYSTEM, READ_INSTRUCTION, imageBase64, READ_SCHEMA, READ_CONTEXT_TOKENS, onDelta))
+                return json.path("text").asString("").trim()
+            } catch (e: ResponseStatusException) {
+                if (i == models.lastIndex) throw e
+                log.warn("읽기 모델 {} 실패, {}로 다시: {}", m, model, e.reason)
+            }
+        }
+        return ""
     }
 
     private fun <T> withSlot(block: () -> T): T {
@@ -126,7 +138,9 @@ class DocumentExplainer(
         )
     }
 
-    private fun chatBody(userContent: String, imageBase64: String?, schema: Map<String, Any>, stream: Boolean): Map<String, Any> {
+    private fun chatBody(
+        model: String, system: String, userContent: String, imageBase64: String?, schema: Map<String, Any>, contextTokens: Int, stream: Boolean,
+    ): Map<String, Any> {
         val user = mutableMapOf<String, Any>("role" to "user", "content" to userContent)
         if (imageBase64 != null) user["images"] = listOf(imageBase64)
         return mapOf(
@@ -137,23 +151,25 @@ class DocumentExplainer(
             "format" to schema,
             // num_predict: 답이 끝없이 길어지는 것만 막는 상한 (보통 300~900토큰)
             // num_ctx: 기본 32K 대신 12K로 맥미니 메모리(대화 기억 공간)를 덜 씀. 지시문+용어 풀이+글자 4,000자+답을 넉넉히 담는 크기
-            "options" to mapOf("temperature" to 0.2, "num_predict" to MAX_OUTPUT_TOKENS, "num_ctx" to CONTEXT_TOKENS),
+            "options" to mapOf("temperature" to 0.2, "num_predict" to MAX_OUTPUT_TOKENS, "num_ctx" to contextTokens),
             "messages" to listOf(
-                mapOf("role" to "system", "content" to SYSTEM_PROMPT),
+                mapOf("role" to "system", "content" to system),
                 user,
             ),
         )
     }
 
-    private fun callOllamaStreaming(userContent: String, imageBase64: String?, schema: Map<String, Any>, onDelta: (String) -> Unit): String {
-        val body = chatBody(userContent, imageBase64, schema, stream = true)
+    private fun callOllamaStreaming(
+        model: String, system: String, userContent: String, imageBase64: String?, schema: Map<String, Any>, contextTokens: Int, onDelta: (String) -> Unit,
+    ): String {
+        val body = chatBody(model, system, userContent, imageBase64, schema, contextTokens, stream = true)
         val all = StringBuilder()
         try {
             restClient.post().uri("${ollamaUrl.trimEnd('/')}/api/chat")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .exchange { _, res ->
-                    if (res.statusCode.isError) throw IllegalStateException("Ollama ${res.statusCode}")
+                    if (res.statusCode.isError) throw IllegalStateException("Ollama ${res.statusCode} ($model)")
                     res.body.bufferedReader(Charsets.UTF_8).useLines { lines ->
                         for (line in lines) {
                             if (line.isBlank()) continue
@@ -175,7 +191,7 @@ class DocumentExplainer(
     }
 
     private fun callOllama(userContent: String, imageBase64: String?, schema: Map<String, Any>): String {
-        val body = chatBody(userContent, imageBase64, schema, stream = false)
+        val body = chatBody(model, SYSTEM_PROMPT, userContent, imageBase64, schema, CONTEXT_TOKENS, stream = false)
         val res = try {
             restClient.post().uri("${ollamaUrl.trimEnd('/')}/api/chat")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -204,20 +220,17 @@ class DocumentExplainer(
             "required" to listOf("summary", "points"),
         )
 
-        private val IMAGE_RESPONSE_SCHEMA = mapOf(
+        private const val READ_CONTEXT_TOKENS = 4096
+
+        private val READ_SCHEMA = mapOf(
             "type" to "object",
-            "properties" to mapOf(
-                "text" to mapOf("type" to "string"),
-                "summary" to mapOf("type" to "string"),
-                "points" to mapOf("type" to "array", "items" to mapOf("type" to "string")),
-            ),
-            "required" to listOf("text", "summary", "points"),
+            "properties" to mapOf("text" to mapOf("type" to "string")),
+            "required" to listOf("text"),
         )
 
-        /** 사진을 줄 때 사용자 말. 지시문(system-prompt.txt)의 <문서> 대신 사진을 읽게 함 */
-        const val IMAGE_INSTRUCTION =
-            "첨부한 사진이 <문서>야. 먼저 사진 속 글자를 보이는 그대로 text에 옮겨 적어(고치거나 보태지 말고, 안 보이는 글자는 빼). " +
-                "그다음 그 글자만 보고 위 규칙대로 summary와 points를 써. points는 꼭 필요한 것만 5개 이하로 짧게 써."
+        /** 읽기 단계 지시 (채점 eval/document-ai/run_image_eval.py와 같게) */
+        const val READ_SYSTEM = "너는 문서 사진 속 글자를 그대로 옮겨 적는 도구야. 고치거나 보태거나 요약하지 마."
+        const val READ_INSTRUCTION = "사진 속 글자를 위에서 아래로 보이는 그대로 text에 옮겨 적어. 줄은 바꿔 쓰고, 안 보이는 글자는 빼."
 
         /** 지시문은 resources/document-ai/system-prompt.txt (채점 스크립트와 같이 씀). 바꾸면 eval/document-ai로 다시 잴 것 */
         val SYSTEM_PROMPT: String by lazy {
