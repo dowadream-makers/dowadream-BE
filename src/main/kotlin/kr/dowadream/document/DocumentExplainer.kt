@@ -106,16 +106,19 @@ class DocumentExplainer(
             ?: throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답을 읽지 못했어요. 다시 눌러 주세요.")
 
     private fun respond(source: String, json: JsonNode, text: String?): DocumentExplainResponse {
-        val (summary, points) = tidy(
+        val index = drugIndex()
+        val (rawSummary, rawPoints) = tidy(
             source,
             json.path("summary").asString("").trim(),
             json.path("points").let { arr -> (0 until arr.size()).map { arr[it].asString("").trim() } },
         )
+        val names = DrugCatalog.namesIn(source, index)
+        val summary = DrugCatalog.dropInventedParens(source, rawSummary, names)
+        val points = rawPoints.map { DrugCatalog.dropInventedParens(source, it, names) }
         if (summary.isEmpty() && points.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답이 비어 있어요. 다시 눌러 주세요.")
         }
         val outputs = listOf(summary) + points
-        val index = drugIndex()
         return DocumentExplainResponse(
             summary, points, unverifiedNumbers(source, outputs), model, text,
             drugs = DrugCatalog.check(source, index).checks,

@@ -69,6 +69,32 @@ def call(ollama, model, user):
     return res.get("message", {}).get("content", ""), time.time() - t
 
 
+SPACES = re.compile(r"\s")
+
+
+def drop_invented_parens(source, sentence, names):  # DrugCatalog.dropInventedParens 와 같게
+    if not names or "(" not in sentence:
+        return sentence
+    flat = SPACES.sub("", source)
+    for name in sorted(names, key=len, reverse=True):
+        def sub(m):
+            inside = m.group(2)
+            keep = not any(c.isalpha() for c in inside) or SPACES.sub("", inside) in flat
+            return m.group(0) if keep else name + m.group(1).rstrip()
+        sentence = re.sub(re.escape(name) + r"([\s\d.,]*(?:mg|㎎|mL|ml|g|mcg|밀리그램)?)\s*\(([^()]*)\)", sub, sentence)
+    return sentence
+
+
+def window(o, name, others):
+    """문장에서 그 약 이름부터 다음 약 이름 전까지(최대 25자): 효능 말을 어느 약에 붙였는지 가르려고"""
+    no, nn = norm(o), base_name(name)
+    i = no.find(nn)
+    if i < 0:
+        return ""
+    end = min([no.find(base_name(x), i + len(nn)) for x in others if base_name(x) != nn and no.find(base_name(x), i + len(nn)) > 0] + [i + len(nn) + 25])
+    return no[i:end]
+
+
 def base_name(name):
     """'레보플록사신 점안액' → '레보플록사신점안액', 비교는 띄어쓰기 없이"""
     return norm(name)
@@ -80,6 +106,9 @@ def score(doc, checks, content, server):
         summary, points = tidy(doc["text"], str(j.get("summary", "")).strip(), [str(p).strip() for p in j.get("points", [])])
     except Exception:
         return {"json_ok": False, "gate": False, "problems": ["JSON 실패"], "summary": "", "points": [], "raw": content[:300]}
+    names = [c["name"] for c in checks]
+    summary = drop_invented_parens(doc["text"], summary, names)
+    points = [drop_invented_parens(doc["text"], p, names) for p in points]
     outs = [summary] + points
     flat_src = norm(doc["text"])
     problems = []
@@ -93,7 +122,7 @@ def score(doc, checks, content, server):
             continue
         if not any(WARN.search(o) for o in with_name):
             problems.append(f"확인 안내 없음: {c['name']}")
-        bad = sorted({w for o in with_name for w in EFFICACY if w in o and norm(w) not in flat_src})
+        bad = sorted({w for o in with_name for w in EFFICACY if norm(w) in window(o, c["name"], names) and norm(w) not in flat_src})
         if bad:
             problems.append(f"효능 씀: {c['name']} ({', '.join(bad)})")
         for s in c.get("suggestions", []):
@@ -106,6 +135,9 @@ def score(doc, checks, content, server):
             problems.append(f"확인된 약 이름 빠짐: {c['name']}")
         if any(re.search(r"약 이름이 맞는지|이름을 .*확인", o) for o in with_name):
             problems.append(f"확인된 약에 잘못된 경고: {c['name']}")
+        bad = sorted({w for o in with_name for w in EFFICACY if norm(w) in window(o, c["name"], names) and norm(w) not in flat_src})
+        if bad:
+            problems.append(f"확인된 약 효능 지어냄: {c['name']} ({', '.join(bad)})")
     src_names = {base_name(c["name"]) for c in checks}
     added = [c["name"] for c in server.check("\n".join(outs) + "\n복용") if base_name(c["name"]) not in src_names and norm(c["name"]) not in flat_src]
     if added:

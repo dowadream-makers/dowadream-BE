@@ -61,6 +61,30 @@ class DrugCatalog(private val jdbc: JdbcTemplate) {
                 .toList()
         }
 
+        private val SPACES = Regex("""\s""")
+
+        /**
+         * 약 이름 바로 뒤 괄호에 AI가 원문에 없는 풀이를 단 것을 지운다 ("레바미피드정(소염진통제)" → "레바미피드정").
+         * 지시문 3번이 약 이름에 짧은 풀이를 붙이게 해서, 원문에 없는 효능을 지어 붙이는 일이 있었다(12/7 채점). 원문에 있는 말이거나 글자가 없는 괄호는 둔다.
+         */
+        fun dropInventedParens(source: String, sentence: String, names: List<String>): String {
+            if (names.isEmpty() || '(' !in sentence) return sentence
+            val flatSource = SPACES.replace(source, "")
+            var out = sentence
+            for (name in names.sortedByDescending { it.length }) {
+                val re = Regex(Regex.escape(name) + """([\s\d.,]*(?:mg|㎎|mL|ml|g|mcg|밀리그램)?)\s*\(([^()]*)\)""")
+                out = re.replace(out) { m ->
+                    val inside = m.groupValues[2]
+                    val keep = inside.none { it in '가'..'힣' || it.isLetter() } || SPACES.replace(inside, "") in flatSource
+                    if (keep) m.value else name + m.groupValues[1].trimEnd()
+                }
+            }
+            return out
+        }
+
+        /** 원문에서 뽑은 약 이름 (괄호 지우기용, 목록 없이도 됨) */
+        fun namesIn(source: String, index: DrugIndex): List<String> = DrugNames.extract(source, known = index::contains).map { it.name }
+
         /** <약 확인> 뒤에 붙이는 지시. resources/document-ai/drug-guide.txt (채점 스크립트 run_drug_eval.py와 같이 씀) */
         val GUIDE: String by lazy {
             DrugCatalog::class.java.getResourceAsStream("/document-ai/drug-guide.txt")!!.bufferedReader(Charsets.UTF_8).readText().trim()

@@ -54,4 +54,14 @@ class DrugIndexTest {
         assertEquals(listOf("타이레놀정"), DrugCatalog.unverified(source, outputs, DrugIndex.EMPTY))
         assertEquals(emptyList(), DrugCatalog.unverified(source, listOf("아모디핀정 5mg은 혈압약이에요."), index))
     }
+
+    @Test
+    fun `약 이름 뒤 괄호에 원문에 없는 풀이를 달면 지운다`() {
+        val source = "아침: 도와정 1정, 레바미피드정 1정\n저녁: 와파린정 2mg 1정 (항응고제)\n복용"
+        val names = DrugCatalog.namesIn(source, DrugIndex.EMPTY)
+        assertEquals("아침에 도와정 1정과 레바미피드정 1정을 드세요.", DrugCatalog.dropInventedParens(source, "아침에 도와정 1정과 레바미피드정(소염진통제) 1정을 드세요.", names))
+        assertEquals("와파린정 2mg(항응고제)은 저녁에 드세요.", DrugCatalog.dropInventedParens(source, "와파린정 2mg(항응고제)은 저녁에 드세요.", names))
+        assertEquals("와파린정 2mg은 저녁에.", DrugCatalog.dropInventedParens(source, "와파린정 2mg(피를 묽게 하는 약)은 저녁에.", names))
+        assertEquals("밤 9시(21시)", DrugCatalog.dropInventedParens(source, "밤 9시(21시)", names))
+    }
 }
