@@ -30,12 +30,15 @@ class DrugSyncJobTest {
             listOf(
                 DrugEntry("아모디핀정2.5밀리그램(암로디핀캄실산염)", false),
                 DrugEntry("뉴파린정(와파린나트륨)(수출용)", false),
-                DrugEntry("판토록정40밀리그램(판토프라졸나트륨세스퀴수화물)", false),
+                DrugEntry("판토케이정40밀리그램(판토프라졸나트륨세스키히드레이트)", false),
+                DrugEntry("포시가정10밀리그램(다파글리플로진프로판디올수화물)", false),
             ),
         )
         assertTrue(index.contains("아모디핀"))
         assertTrue(index.contains("와파린"))
         assertTrue(index.contains("판토프라졸"))
+        assertTrue(index.contains("다파글리플로진"))
+        assertEquals("판토케이정", DrugIndex.displayName("판토케이정40밀리그램(판토프라졸나트륨세스키히드레이트)"))
         assertFalse(index.contains("수출용"))
     }
 }

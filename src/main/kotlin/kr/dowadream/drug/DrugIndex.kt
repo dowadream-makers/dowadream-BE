@@ -93,8 +93,9 @@ class DrugIndex(entries: List<DrugEntry>) {
         val EMPTY = DrugIndex(emptyList())
 
         private val PARENS = Regex("""\s*[(\[（][^)\]）]*[)\]）]""")
+        private val DOSE = Regex("""\s*\d+(?:[.,/]\d+)*\s*(?:밀리그램|밀리그람|마이크로그램|밀리리터|mg|㎎|mcg|㎍|μg|g|mL|ml|㎖|IU)(?![A-Za-z])""")
 
-        /** 보여 줄 이름: 괄호 속 성분 이름을 뺀 제품명 */
-        fun displayName(name: String) = PARENS.replace(name, "").trim().ifEmpty { name }
+        /** 보여 줄 이름: 괄호 속 성분 이름과 함량을 뺀 제품명 (판토라졸정40밀리그램(…) → 판토라졸정) */
+        fun displayName(name: String) = DOSE.replace(PARENS.replace(name, ""), "").trim().ifEmpty { name }
     }
 }
