@@ -61,6 +61,11 @@ class DrugCatalog(private val jdbc: JdbcTemplate) {
                 .toList()
         }
 
+        /** <약 확인> 뒤에 붙이는 지시. resources/document-ai/drug-guide.txt (채점 스크립트 run_drug_eval.py와 같이 씀) */
+        val GUIDE: String by lazy {
+            DrugCatalog::class.java.getResourceAsStream("/document-ai/drug-guide.txt")!!.bufferedReader(Charsets.UTF_8).readText().trim()
+        }
+
         /** AI에게 문서와 함께 줄 약 확인 결과. 약이 없거나 모두 목록에 있으면 빈 글 (멀쩡한 문서의 지시문은 그대로 둠) */
         fun hint(report: DrugReport): String {
             if (report.needsCare.isEmpty()) return ""
@@ -72,9 +77,7 @@ class DrugCatalog(private val jdbc: JdbcTemplate) {
                     DrugStatus.NOT_FOUND -> "식약처 의약품 목록에서 찾지 못함"
                 }
             }
-            val guide = "'목록에 있음'이 아닌 약은 이름만 문서 그대로 옮기고, 무슨 약인지·효능·종류는 쓰지 마. 다른 비슷한 이름으로 바꿔 쓰지도 마. " +
-                "그런 약마다 points에 \"○○는 약 이름이 맞는지 약 봉투나 약국에 다시 확인하세요.\"를 넣어."
-            return "<약 확인>\n$lines\n</약 확인>\n$guide\n\n"
+            return "<약 확인>\n$lines\n</약 확인>\n$GUIDE\n\n"
         }
     }
 }
