@@ -2,6 +2,7 @@ package kr.dowadream.document
 
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
+import kr.dowadream.drug.DrugCheck
 import jakarta.validation.constraints.Size
 
 @Schema(description = "쉽게 풀어 쓸 문서 글자 (휴대폰이 사진에서 읽은 글자. 사진은 받지 않음)")
@@ -27,6 +28,10 @@ data class DocumentExplainResponse(
     val model: String,
     @field:Schema(description = "사진으로 보냈을 때만: 모델이 사진에서 옮겨 적은 글자", nullable = true)
     val text: String? = null,
+    @field:Schema(description = "문서에 나온 약 이름을 식약처 의약품 허가 목록과 맞춰 본 결과. 서버가 목록을 아직 못 받았으면 빈 배열")
+    val drugs: List<DrugCheck> = emptyList(),
+    @field:Schema(description = "AI 글에는 있는데 원문에서 찾지 못한 약 이름. 있으면 화면에 '원문에 없는 약 이름이 있어요'를 띄움", example = "[]")
+    val unverifiedDrugs: List<String> = emptyList(),
 )
 
 @Schema(description = "AI가 직접 읽을 문서 사진")

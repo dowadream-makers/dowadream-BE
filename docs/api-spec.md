@@ -184,7 +184,8 @@ DELETE FROM hospital WHERE is_demo AND name = '인덕대학교';  -- hospital_de
 `{ "available": true }` — `OLLAMA_URL`이 있고 Ollama가 답하면 true (1분마다 확인). false면 버튼을 숨깁니다.
 
 ### POST /api/documents/explain
-요청 `{ "text": "읽은 글자 (최대 4,000자)" }` → 응답 `{ "summary": "한두 문장", "points": ["쉬운 문장", ...], "unverifiedNumbers": ["원문에 없는 숫자"], "model": "gemma4:12b" }`.
+요청 `{ "text": "읽은 글자 (최대 4,000자)" }` → 응답 `{ "summary": "한두 문장", "points": ["쉬운 문장", ...], "unverifiedNumbers": ["원문에 없는 숫자"], "model": "gemma4:12b", "drugs": [{ "name": "아모디핀정", "status": "CONFIRMED", "suggestions": [] }], "unverifiedDrugs": ["원문에 없는 약 이름"] }`.
+`drugs.status`: `CONFIRMED` 식약처 목록에 있음 / `CANCELLED` 허가 취소된 약 / `SIMILAR` 비슷한 이름만 있음(`suggestions`) / `NOT_FOUND` 목록에 없음. 서버가 약 목록을 아직 못 받았으면 `drugs`는 빈 배열 ([document-ai.md](document-ai.md) "약 이름 확인").
 **로그인한 회원만** (`Authorization: Bearer <회원 토큰>`, 없거나 틀리면 401). 회원마다 1시간에 10번까지(넘으면 429).
 한 번에 한 사람씩 처리하고, 기다리는 사람이 5명 이상이거나 60초 넘게 기다리면 503. 모델 답이 JSON이 아니면 502.
 

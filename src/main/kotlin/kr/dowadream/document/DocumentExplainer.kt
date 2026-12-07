@@ -1,5 +1,7 @@
 package kr.dowadream.document
 
+import kr.dowadream.drug.DrugCatalog
+import kr.dowadream.drug.DrugIndex
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
@@ -23,6 +25,8 @@ class DocumentExplainer(
     @Value("\${app.document-ai.ollama-url:}") private val ollamaUrl: String,
     @Value("\${app.document-ai.model:gemma4:12b}") private val model: String,
     private val objectMapper: ObjectMapper,
+    /** 식약처 약 목록 (없으면 약 이름 확인을 하지 않음. 원문에 없던 약 이름 찾기는 목록 없이도 함) */
+    private val drugCatalog: DrugCatalog? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val restClient = RestClient.builder()
@@ -51,9 +55,13 @@ class DocumentExplainer(
         }
 
     fun explain(text: String): DocumentExplainResponse = withSlot {
-        val json = parse(callOllama(EasyTerms.hint(text) + "<문서>\n$text\n</문서>", null, RESPONSE_SCHEMA))
+        // 약 이름을 먼저 목록과 맞춰 보고, 목록에 없는 약이 있으면 AI에게 효능을 쓰지 말라고 함께 알려 줌
+        val drugs = DrugCatalog.check(text, drugIndex())
+        val json = parse(callOllama(EasyTerms.hint(text) + DrugCatalog.hint(drugs) + "<문서>\n$text\n</문서>", null, RESPONSE_SCHEMA))
         respond(text, json, null)
     }
+
+    private fun drugIndex(): DrugIndex = drugCatalog?.index ?: DrugIndex.EMPTY
 
     /**
      * 사진을 모델이 직접 읽고 풀어 씀 (휴대폰 글자 인식이 틀리는 문서용). 사진은 저장하지 않는다.
@@ -106,7 +114,13 @@ class DocumentExplainer(
         if (summary.isEmpty() && points.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답이 비어 있어요. 다시 눌러 주세요.")
         }
-        return DocumentExplainResponse(summary, points, unverifiedNumbers(source, listOf(summary) + points), model, text)
+        val outputs = listOf(summary) + points
+        val index = drugIndex()
+        return DocumentExplainResponse(
+            summary, points, unverifiedNumbers(source, outputs), model, text,
+            drugs = DrugCatalog.check(source, index).checks,
+            unverifiedDrugs = DrugCatalog.unverified(source, outputs, index),
+        )
     }
 
     private fun chatBody(userContent: String, imageBase64: String?, schema: Map<String, Any>, stream: Boolean): Map<String, Any> {
