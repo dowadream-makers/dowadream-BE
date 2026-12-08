@@ -1,5 +1,6 @@
 package kr.dowadream.hospital
 
+import kr.dowadream.publicdata.HospitalTypes
 import kr.dowadream.waiting.WaitingCalculator
 import kr.dowadream.waiting.WaitingStatus
 import kr.dowadream.waiting.WaitingStatusRepository
@@ -25,11 +26,13 @@ class HospitalService(
     /**
      * 진료과(deptCode)·이름(q)·id 목록(ids)으로 거른다. 조건은 함께 쓸 수 있다.
      * 위치가 있으면 가까운 순(좌표 없는 병원은 뒤로), 없으면 이름순.
+     * 대학병원은 예약이 어려워 빼되, 이름으로 직접 찾거나(q) 관심 병원(ids)으로 부르면 보여 준다.
      */
     fun list(deptCode: String?, q: String?, ids: List<Long>?, lat: Double?, lng: Double?): List<HospitalResponse> {
         var hospitals = (if (deptCode.isNullOrBlank()) hospitalRepository.findAll() else hospitalRepository.findByDeptCode(deptCode))
             .filter { it.active }
         if (!q.isNullOrBlank()) hospitals = hospitals.filter { it.name.contains(q.trim()) }
+        if (q.isNullOrBlank() && ids == null) hospitals = hospitals.filterNot { !it.isDemo && HospitalTypes.isUniversityHospital(it.typeCode, it.name) }
         if (ids != null) hospitals = hospitals.filter { it.id in ids }
         val hospitalIds = hospitals.mapNotNull { it.id }
         if (hospitalIds.isEmpty()) return emptyList()

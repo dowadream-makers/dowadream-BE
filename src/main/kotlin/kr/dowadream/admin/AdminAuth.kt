@@ -75,6 +75,22 @@ class AdminAuth(
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "운영자 로그인이 필요해요.")
     }
 
+    /** 전체 관리자만 (회원 관리, 병원 계정 만들기). 병원 계정이면 403 */
+    fun superFrom(authorization: String): AdminUser {
+        val admin = adminFrom(authorization)
+        if (admin.hospitalId != null) throw ResponseStatusException(HttpStatus.FORBIDDEN, "전체 관리자만 쓸 수 있어요.")
+        return admin
+    }
+
+    /** 이 병원을 다룰 수 있는지. 병원 계정은 자기 병원만 */
+    fun checkHospital(admin: AdminUser, hospitalId: Long) {
+        if (admin.hospitalId != null && admin.hospitalId != hospitalId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "다른 병원은 관리할 수 없어요.")
+        }
+    }
+
+    fun encode(password: String): String = encoder.encode(password)!!
+
     private fun temporarySecret(): String {
         val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
         return Base64.getEncoder().encodeToString(bytes)

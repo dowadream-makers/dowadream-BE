@@ -33,6 +33,7 @@ class DocumentController(
     private val memberTokens: MemberTokens,
     private val memberService: MemberService,
     private val usage: DocumentUsage,
+    private val documentLog: DocumentLog,
     private val objectMapper: ObjectMapper,
 ) {
 
@@ -60,8 +61,9 @@ class DocumentController(
         @RequestHeader("Authorization") authorization: String,
         @Valid @RequestBody req: DocumentExplainRequest,
     ): DocumentExplainResponse {
-        usage.take(activeMemberId(authorization))
-        return explainer.explain(req.text)
+        val memberId = activeMemberId(authorization)
+        usage.take(memberId)
+        return documentLog.record(memberId, DocumentLog.TEXT) { explainer.explain(req.text) }
     }
 
     @Operation(
@@ -83,8 +85,9 @@ class DocumentController(
         @RequestHeader("Authorization") authorization: String,
         @Valid @RequestBody req: DocumentImageRequest,
     ): DocumentExplainResponse {
-        usage.take(activeMemberId(authorization))
-        return explainer.explainImage(req.image.substringAfter("base64,"))
+        val memberId = activeMemberId(authorization)
+        usage.take(memberId)
+        return documentLog.record(memberId, DocumentLog.IMAGE) { explainer.explainImage(req.image.substringAfter("base64,")) }
     }
 
     @Operation(
@@ -104,7 +107,8 @@ class DocumentController(
         @RequestHeader("Authorization") authorization: String,
         @Valid @RequestBody req: DocumentImageRequest,
     ): ResponseEntity<StreamingResponseBody> {
-        usage.take(activeMemberId(authorization))
+        val memberId = activeMemberId(authorization)
+        usage.take(memberId)
         val image = req.image.substringAfter("base64,")
         val body = StreamingResponseBody { out ->
             fun send(event: Any) {
@@ -112,7 +116,7 @@ class DocumentController(
                 out.flush()
             }
             try {
-                val result = explainer.explainImageStreaming(image) { send(mapOf("delta" to it)) }
+                val result = documentLog.record(memberId, DocumentLog.IMAGE) { explainer.explainImageStreaming(image) { send(mapOf("delta" to it)) } }
                 send(mapOf("result" to result))
             } catch (e: ResponseStatusException) {
                 send(mapOf("error" to mapOf("status" to e.statusCode.value(), "message" to (e.reason ?: "AI가 풀어 쓰지 못했어요."))))

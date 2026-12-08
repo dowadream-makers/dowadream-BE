@@ -31,6 +31,11 @@ class Member(
     var loginId: String? = null,
     var passwordHash: String? = null,
     var email: String? = null,
+    /** 생활 도움에서 고른 역할: ELDER(어르신), STUDENT(학생 봉사자). null이면 아직 안 고름 */
+    var role: String? = null,
+    /** 학생만: 학교 이름, 학교 급(UNIV 대학교, HIGH 고등학교, MIDDLE 중학교) */
+    var schoolName: String? = null,
+    var schoolLevel: String? = null,
 )
 
 interface MemberRepository : JpaRepository<Member, Long> {

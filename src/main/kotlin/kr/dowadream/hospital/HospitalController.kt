@@ -27,7 +27,8 @@ class HospitalController(private val hospitalService: HospitalService) {
     @Operation(
         summary = "병원 목록",
         description = "조건은 모두 선택이고 함께 쓸 수 있습니다. lat·lng를 둘 다 주면 distanceM을 채우고 가까운 순, 없으면 이름순입니다. " +
-            "위치는 거리 계산에만 쓰고 저장하지 않습니다.",
+            "위치는 거리 계산에만 쓰고 저장하지 않습니다. " +
+            "대학병원(상급종합병원, 이름에 '대학'이 든 종합병원·병원)은 예약이 어려워 빼고, q(이름 찾기)나 ids(관심 병원)로 부를 때만 보여 줍니다.",
     )
     @ApiResponse(responseCode = "200", description = "병원 목록 (없으면 빈 배열)")
     @ApiResponse(responseCode = "400", description = "숫자 자리에 글자를 넣는 등 값 형식이 틀림", content = [Content(schema = Schema(implementation = ErrorResponse::class))])

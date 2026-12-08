@@ -115,7 +115,8 @@ private const val AUTH_HEADER = "Authorization"
 @Tag(
     name = "운영자",
     description = "관리자 페이지(/admin)용 API. 먼저 /api/admin/login으로 운영자 토큰을 받아 Authorize의 bearerAuth에 넣으세요. " +
-        "운영자 계정은 서버 환경변수 ADMIN_BOOTSTRAP_LOGIN/ADMIN_BOOTSTRAP_PASSWORD로 만듭니다.",
+        "전체 관리자 계정은 서버 환경변수 ADMIN_BOOTSTRAP_LOGIN/ADMIN_BOOTSTRAP_PASSWORD로 만들고, 병원 계정은 전체 관리자가 /api/admin/accounts로 만듭니다. " +
+        "병원 계정은 자기 병원의 대기 인원·평균 진료시간만 다룰 수 있습니다.",
 )
 @RestController
 @RequestMapping("/api/admin")
@@ -130,7 +131,7 @@ class AdminController(
     @PostMapping("/login")
     fun login(@Valid @RequestBody req: AdminLoginRequest) = AdminTokenResponse(adminAuth.login(req.loginId, req.password))
 
-    @Operation(summary = "회원 목록", description = "최근 가입 순 전체. 닉네임·아이디·이메일로 찾을 수 있어요.", security = [SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)])
+    @Operation(summary = "회원 목록", description = "최근 가입 순 전체. 닉네임·아이디·이메일로 찾을 수 있어요. 전체 관리자만(병원 계정은 403).", security = [SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)])
     @ApiResponse(responseCode = "401", description = "운영자 토큰이 없거나 틀림", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @GetMapping("/members")
     fun members(
@@ -138,7 +139,7 @@ class AdminController(
         @Parameter(description = "찾을 말 (닉네임·아이디·이메일)") @RequestParam(required = false) q: String?,
         @Parameter(description = "true면 탈퇴한 회원도 보여 줌") @RequestParam(defaultValue = "false") includeDeleted: Boolean,
     ): List<AdminMemberResponse> {
-        adminAuth.adminFrom(authorization)
+        adminAuth.superFrom(authorization)
         return adminService.members(q, includeDeleted)
     }
 
@@ -150,7 +151,7 @@ class AdminController(
         @Parameter(description = "회원 id") @PathVariable id: Long,
         @Valid @RequestBody req: NicknameRequest,
     ): AdminMemberResponse {
-        adminAuth.adminFrom(authorization)
+        adminAuth.superFrom(authorization)
         return adminService.renameMember(id, req.nickname)
     }
 
@@ -163,19 +164,19 @@ class AdminController(
         @Parameter(hidden = true) @RequestHeader(AUTH_HEADER) authorization: String,
         @Parameter(description = "회원 id") @PathVariable id: Long,
     ) {
-        adminAuth.adminFrom(authorization)
+        adminAuth.superFrom(authorization)
         adminService.withdrawMember(id)
     }
 
-    @Operation(summary = "병원 목록과 대기 상태", description = "운영 중인 병원 전체(이름순). 직원 입력값·장치 값·지금 앱에 보이는 값을 함께 줍니다.", security = [SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)])
+    @Operation(summary = "병원 목록과 대기 상태", description = "운영 중인 병원 전체(이름순). 직원 입력값·장치 값·지금 앱에 보이는 값을 함께 줍니다. 병원 계정은 자기 병원 한 곳만 받습니다.", security = [SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)])
     @ApiResponse(responseCode = "401", description = "운영자 토큰이 없거나 틀림", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @GetMapping("/hospitals")
     fun hospitals(
         @Parameter(hidden = true) @RequestHeader(AUTH_HEADER) authorization: String,
         @Parameter(description = "병원 이름 일부") @RequestParam(required = false) q: String?,
     ): List<AdminHospitalResponse> {
-        adminAuth.adminFrom(authorization)
-        return adminService.hospitals(q)
+        val admin = adminAuth.adminFrom(authorization)
+        return adminService.hospitals(q, admin.hospitalId)
     }
 
     @Operation(
@@ -190,7 +191,7 @@ class AdminController(
         @Parameter(description = "병원 id") @PathVariable id: Long,
         @Valid @RequestBody req: WaitingRequest,
     ): AdminHospitalResponse {
-        adminAuth.adminFrom(authorization)
+        adminAuth.checkHospital(adminAuth.adminFrom(authorization), id)
         return adminService.setWaiting(id, req.people)
     }
 
@@ -202,7 +203,7 @@ class AdminController(
         @Parameter(description = "병원 id") @PathVariable id: Long,
         @Valid @RequestBody req: ConsultMinRequest,
     ): AdminHospitalResponse {
-        adminAuth.adminFrom(authorization)
+        adminAuth.checkHospital(adminAuth.adminFrom(authorization), id)
         return adminService.setAvgConsultMin(id, req.avgConsultMin)
     }
 }

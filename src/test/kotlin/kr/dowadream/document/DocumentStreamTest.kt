@@ -52,7 +52,7 @@ class DocumentStreamTest {
         val tokens = MemberTokens("x".repeat(40), mapper)
         val members = Mockito.mock(MemberService::class.java)
         Mockito.`when`(members.me(1L)).thenReturn(Member(id = 1, nickname = "시험", authProvider = AuthProvider.LOCAL, providerId = "p"))
-        val mvc = MockMvcBuilders.standaloneSetup(DocumentController(explainer, tokens, members, DocumentUsage(), mapper)).build()
+        val mvc = MockMvcBuilders.standaloneSetup(DocumentController(explainer, tokens, members, DocumentUsage(), DocumentLog(Mockito.mock(org.springframework.jdbc.core.JdbcTemplate::class.java), explainer), mapper)).build()
         val started = mvc.perform(
             post("/api/documents/explain-image/stream")
                 .header("Authorization", "Bearer ${tokens.issue(1)}")

@@ -55,10 +55,11 @@ class AdminService(
 
     // ── 병원 대기시간 ──
 
-    /** 운영 중인 병원 전체(노원구 약 766곳), 이름순. q는 병원 이름 */
+    /** 운영 중인 병원 전체(노원구 약 766곳), 이름순. q는 병원 이름. onlyHospitalId가 있으면(병원 계정) 그 병원만 */
     @Transactional(readOnly = true)
-    fun hospitals(q: String?): List<AdminHospitalResponse> {
-        var hospitals = hospitalRepository.findAll().filter { it.active }
+    fun hospitals(q: String?, onlyHospitalId: Long? = null): List<AdminHospitalResponse> {
+        var hospitals = if (onlyHospitalId != null) listOfNotNull(hospitalRepository.findByIdOrNull(onlyHospitalId))
+        else hospitalRepository.findAll().filter { it.active }
         if (!q.isNullOrBlank()) hospitals = hospitals.filter { it.name.contains(q.trim()) }
         val statuses = waitingStatusRepository.findAllById(hospitals.mapNotNull { it.id }).associateBy { it.hospitalId }
         val now = Instant.now()
