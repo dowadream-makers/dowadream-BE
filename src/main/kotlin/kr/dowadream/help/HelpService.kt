@@ -234,6 +234,8 @@ class HelpService(
             meetAt = r.meetAt,
             status = r.status,
             distanceM = if (lat != null && lng != null && r.lat != null && r.lng != null) distanceMeters(lat, lng, r.lat!!, r.lng!!) else null,
+            lat = if (seesPerson) r.lat else null,
+            lng = if (seesPerson) r.lng else null,
             requesterName = if (seesPerson) members[r.requesterId]?.nickname else null,
             contact = if (seesPerson) r.contact else null,
             helper = if (seesPerson && helper != null) HelpPerson(helper.id!!, helper.nickname, helper.schoolName, helper.schoolLevel) else null,

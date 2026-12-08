@@ -87,6 +87,10 @@ data class HelpRequestResponse(
     val status: String,
     @field:Schema(description = "학생 위치에서 만날 곳까지 거리(m). 위치를 보냈고 좌표가 있을 때만", nullable = true, example = "850")
     val distanceM: Int?,
+    @field:Schema(description = "만날 곳 대략 좌표(지도 보기용). 연결된 학생·운영자·본인만", nullable = true, example = "37.633")
+    val lat: Double? = null,
+    @field:Schema(description = "만날 곳 대략 좌표(지도 보기용). 연결된 학생·운영자·본인만", nullable = true, example = "127.059")
+    val lng: Double? = null,
     @field:Schema(description = "요청한 어르신 이름. 연결된 학생·운영자·본인만", nullable = true)
     val requesterName: String?,
     @field:Schema(description = "연락처. 연결된 학생·운영자·본인만", nullable = true)
