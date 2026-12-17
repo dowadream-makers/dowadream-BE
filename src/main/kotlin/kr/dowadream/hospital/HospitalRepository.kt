@@ -7,11 +7,11 @@ interface HospitalRepository : JpaRepository<Hospital, Long> {
     @Query(
         value = """
             SELECT h.* FROM hospital h
-            WHERE EXISTS (SELECT 1 FROM hospital_department d WHERE d.hospital_id = h.id AND d.dept_code = :deptCode)
+            WHERE EXISTS (SELECT 1 FROM hospital_department d WHERE d.hospital_id = h.id AND d.dept_code IN (:deptCodes))
         """,
         nativeQuery = true,
     )
-    fun findByDeptCode(deptCode: String): List<Hospital>
+    fun findByDeptCodes(deptCodes: Collection<String>): List<Hospital>
 
     @Query(
         value = """

@@ -29,7 +29,7 @@ class HospitalService(
      * 대학병원은 예약이 어려워 빼되, 이름으로 직접 찾거나(q) 관심 병원(ids)으로 부르면 보여 준다.
      */
     fun list(deptCode: String?, q: String?, ids: List<Long>?, lat: Double?, lng: Double?): List<HospitalResponse> {
-        var hospitals = (if (deptCode.isNullOrBlank()) hospitalRepository.findAll() else hospitalRepository.findByDeptCode(deptCode))
+        var hospitals = (if (deptCode.isNullOrBlank()) hospitalRepository.findAll() else hospitalRepository.findByDeptCodes(HospitalTypes.searchDeptCodes(deptCode)))
             .filter { it.active }
         if (!q.isNullOrBlank()) hospitals = hospitals.filter { it.name.contains(q.trim()) }
         if (q.isNullOrBlank() && ids == null) hospitals = hospitals.filterNot { !it.isDemo && HospitalTypes.isUniversityHospital(it.typeCode, it.name) }
@@ -65,7 +65,7 @@ class HospitalService(
     ) = HospitalResponse(
         id = h.id!!,
         name = h.name,
-        deptName = (departments.find { it.deptCode == deptCode } ?: departments.firstOrNull())?.deptName ?: h.typeName,
+        deptName = cardDeptName(h, departments, deptCode),
         departments = departments.map { it.deptName },
         typeName = h.typeName,
         phone = h.phone,
@@ -85,6 +85,13 @@ class HospitalService(
         ),
         demo = h.isDemo,
     )
+
+    /** 카드에 보여 줄 진료과. 치과(49)로 찾았는데 세부 과목(치주과 등)만 있으면 '치과'로 보여 준다. */
+    private fun cardDeptName(h: Hospital, departments: List<DepartmentRow>, deptCode: String?): String? {
+        departments.find { it.deptCode == deptCode }?.let { return it.deptName }
+        if (deptCode == HospitalTypes.DENTAL && departments.any { it.deptCode in HospitalTypes.DENTAL_DEPT_CODES }) return "치과"
+        return departments.firstOrNull()?.deptName ?: h.typeName
+    }
 
     /** 두 좌표 사이 직선거리(미터, 하버사인 공식) */
     private fun distanceMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Int {

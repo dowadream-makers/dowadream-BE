@@ -34,7 +34,7 @@ class HospitalController(private val hospitalService: HospitalService) {
     @ApiResponse(responseCode = "400", description = "숫자 자리에 글자를 넣는 등 값 형식이 틀림", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @GetMapping
     fun list(
-        @Parameter(description = "진료과목코드(심평원). 이 과가 있는 병원만. 예: 01 내과, 05 정형외과, 13 이비인후과", example = "05")
+        @Parameter(description = "진료과목코드(심평원). 이 과가 있는 병원만. 예: 01 내과, 05 정형외과, 13 이비인후과. 49 치과는 치주과·치과보철과 등 치과 세부 과목(49~61)이 있는 병원까지 함께 찾음", example = "05")
         @RequestParam(required = false) dept: String?,
         @Parameter(description = "병원 이름에 이 글자가 들어간 병원만", example = "내과")
         @RequestParam(required = false) q: String?,
