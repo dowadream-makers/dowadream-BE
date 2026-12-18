@@ -16,6 +16,10 @@ class WaitingStatus(
     var adminUpdatedAt: Instant? = null,
     var sensorWaiting: Int? = null,
     var sensorUpdatedAt: Instant? = null,
+    /** 병원이 잠깐 직접 정한 예상 분. overrideUntil이 지나면 무시 */
+    var overrideMinutes: Int? = null,
+    var overrideUntil: Instant? = null,
+    var overrideSetAt: Instant? = null,
 )
 
 interface WaitingStatusRepository : JpaRepository<WaitingStatus, Long>

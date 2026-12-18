@@ -16,4 +16,15 @@ class DeviceSensorWaitingTest {
         assertEquals(3, DeviceService.sensorWaiting(DeviceMode.NORMAL, latestAvg = 9.0, recentAvg = 3.6, waitingFactor = 0.8))
         assertEquals(4, DeviceService.sensorWaiting(DeviceMode.NORMAL, latestAvg = 0.0, recentAvg = 3.6, waitingFactor = 1.0))
     }
+
+    @Test
+    fun `장치 여러 대는 장치별 평균을 더한다`() {
+        assertEquals(3.5, DeviceService.combine(listOf(1.5, 2.0)))
+        assertEquals(3, DeviceService.sensorWaiting(DeviceMode.NORMAL, latestAvg = 1.5, recentAvg = DeviceService.combine(listOf(1.5, 2.0)), waitingFactor = 0.8))
+    }
+
+    @Test
+    fun `켜진 장치가 없으면 0`() {
+        assertEquals(0.0, DeviceService.combine(emptyList()))
+    }
 }

@@ -79,8 +79,14 @@ class AdminService(
     }
 
     @Transactional
-    fun setAvgConsultMin(hospitalId: Long, minutes: Double): AdminHospitalResponse {
-        hospital(hospitalId).avgConsultMin = minutes
+    fun setAvgConsultMin(hospitalId: Long, minutes: Double, basis: ConsultBasis? = null): AdminHospitalResponse {
+        val h = hospital(hospitalId)
+        h.avgConsultMin = minutes
+        h.consultBasisMethod = (basis?.method ?: ConsultMethod.MANUAL).name
+        h.consultBasisCount = basis?.count
+        h.consultBasisFrom = basis?.from
+        h.consultBasisTo = basis?.to
+        h.consultUpdatedAt = Instant.now()
         return toHospitalResponse(hospitalId, waitingStatusRepository.findByIdOrNull(hospitalId), Instant.now())
     }
 
@@ -102,6 +108,7 @@ class AdminService(
             sensorUpdatedAt = s?.sensorUpdatedAt,
             waiting = WaitingCalculator.calculate(
                 s?.adminWaiting, s?.adminUpdatedAt, s?.sensorWaiting, s?.sensorUpdatedAt, h.avgConsultMin, h.doctorTotal, now,
+                s?.overrideMinutes, s?.overrideUntil, s?.overrideSetAt,
             ),
         )
     }

@@ -108,6 +108,9 @@ data class ConsultMinRequest(
     @field:DecimalMin("1", message = "평균 진료시간은 1~60분으로 넣어 주세요.")
     @field:DecimalMax("60", message = "평균 진료시간은 1~60분으로 넣어 주세요.")
     val avgConsultMin: Double,
+    @field:Schema(description = "무엇으로 맞췄는지 (병원 페이지에서 보냄, 없으면 숫자로 적은 것)", nullable = true)
+    @field:Valid
+    val basis: ConsultBasis? = null,
 )
 
 private const val AUTH_HEADER = "Authorization"
@@ -204,6 +207,6 @@ class AdminController(
         @Valid @RequestBody req: ConsultMinRequest,
     ): AdminHospitalResponse {
         adminAuth.checkHospital(adminAuth.adminFrom(authorization), id)
-        return adminService.setAvgConsultMin(id, req.avgConsultMin)
+        return adminService.setAvgConsultMin(id, req.avgConsultMin, req.basis)
     }
 }

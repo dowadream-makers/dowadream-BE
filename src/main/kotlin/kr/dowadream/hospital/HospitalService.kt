@@ -82,6 +82,9 @@ class HospitalService(
             avgConsultMin = h.avgConsultMin,
             doctorCount = h.doctorTotal,
             now = now,
+            overrideMinutes = status?.overrideMinutes,
+            overrideUntil = status?.overrideUntil,
+            overrideSetAt = status?.overrideSetAt,
         ),
         demo = h.isDemo,
     )

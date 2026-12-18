@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -61,12 +62,25 @@ class DeviceReport(
     var measuredAtFromDevice: Boolean = true,
 )
 
-interface DeviceRepository : JpaRepository<Device, String>
+interface DeviceRepository : JpaRepository<Device, String> {
+    fun findByHospitalIdOrderById(hospitalId: Long): List<Device>
+}
 
 interface DeviceReportRepository : JpaRepository<DeviceReport, Long> {
-    /** 집계 시각 기준 (늦게 도착한 재전송분이 '지금' 평균에 섞이지 않게) */
-    @Query("SELECT AVG(r.peopleAvg) FROM DeviceReport r WHERE r.deviceId = :deviceId AND r.measuredAt >= :since")
-    fun averagePeopleSince(deviceId: String, since: OffsetDateTime): Double?
+    /**
+     * 이 병원 장치마다의 최근 평균 (그 시각 이후 보고가 있는 장치만 = 켜진 장치).
+     * 장치 시계가 앞서 있어도 꺼진 장치가 섞이지 않게 서버가 받은 시각(receivedAt)으로도 거른다.
+     */
+    @Query(
+        "SELECT AVG(r.peopleAvg) FROM DeviceReport r, Device d WHERE d.id = r.deviceId AND d.hospitalId = :hospitalId " +
+            "AND r.measuredAt >= :since AND r.receivedAt >= :receivedSince GROUP BY r.deviceId",
+    )
+    fun averagePerDeviceSince(hospitalId: Long, since: OffsetDateTime, receivedSince: Instant): List<Double>
+
+    /** 장치 빼기: 보고 기록을 한 번에 지움 (하나씩 읽어 지우지 않게) */
+    @Modifying
+    @Query("DELETE FROM DeviceReport r WHERE r.deviceId = :deviceId")
+    fun deleteAllOfDevice(deviceId: String): Int
 
     fun findByDeviceIdAndSeq(deviceId: String, seq: Long): List<DeviceReport>
 
