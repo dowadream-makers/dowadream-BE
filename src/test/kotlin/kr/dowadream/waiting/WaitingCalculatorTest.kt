@@ -57,4 +57,45 @@ class WaitingCalculatorTest {
         assertEquals(4, WaitingCalculator.sensorPeople(5.0, 0.8))
         assertEquals(0, WaitingCalculator.sensorPeople(0.0, 0.8))
     }
+
+    // ── 병원이 잠깐 직접 정한 예상 시간 (12/18) ──
+
+    @Test
+    fun `덮어쓰기가 살아 있으면 그 분과 병원 안내 출처를 쓴다`() {
+        val info = WaitingCalculator.calculate(null, null, 3, minutesAgo(1), 5.0, 1, now, overrideMinutes = 40, overrideUntil = now.plusSeconds(600))!!
+        assertEquals(40, info.minutes)
+        assertEquals(WaitingSource.HOSPITAL, info.source)
+        assertEquals(3, info.people)
+    }
+
+    @Test
+    fun `덮어쓰기가 지나면 계산값으로 돌아간다`() {
+        val info = WaitingCalculator.calculate(null, null, 3, minutesAgo(1), 5.0, 1, now, overrideMinutes = 40, overrideUntil = now.minusSeconds(1))!!
+        assertEquals(15, info.minutes)
+        assertEquals(WaitingSource.SENSOR, info.source)
+    }
+
+    @Test
+    fun `인원 정보 없이 덮어쓰기만 있으면 인원은 null`() {
+        val info = WaitingCalculator.calculate(null, null, null, null, 5.0, 1, now, overrideMinutes = 40, overrideUntil = now.plusSeconds(600))!!
+        assertNull(info.people)
+        assertEquals(40, info.minutes)
+        assertEquals(CrowdLevel.BUSY, info.level)
+    }
+
+    @Test
+    fun `덮어쓰기 중에도 살아 있는 직원 입력 인원은 보인다`() {
+        val info = WaitingCalculator.calculate(4, minutesAgo(5), null, null, 5.0, 1, now, overrideMinutes = 10, overrideUntil = now.plusSeconds(600))!!
+        assertEquals(4, info.people)
+        assertEquals(10, info.minutes)
+        assertEquals(CrowdLevel.NORMAL, info.level)
+    }
+
+    @Test
+    fun `분으로 혼잡 단계`() {
+        assertEquals(CrowdLevel.RELAXED, WaitingCalculator.levelOfMinutes(10))
+        assertEquals(CrowdLevel.NORMAL, WaitingCalculator.levelOfMinutes(25))
+        assertEquals(CrowdLevel.BUSY, WaitingCalculator.levelOfMinutes(45))
+        assertEquals(CrowdLevel.FULL, WaitingCalculator.levelOfMinutes(50))
+    }
 }

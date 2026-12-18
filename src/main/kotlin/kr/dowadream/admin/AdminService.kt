@@ -102,6 +102,7 @@ class AdminService(
             sensorUpdatedAt = s?.sensorUpdatedAt,
             waiting = WaitingCalculator.calculate(
                 s?.adminWaiting, s?.adminUpdatedAt, s?.sensorWaiting, s?.sensorUpdatedAt, h.avgConsultMin, h.doctorTotal, now,
+                s?.overrideMinutes, s?.overrideUntil, s?.overrideSetAt,
             ),
         )
     }
