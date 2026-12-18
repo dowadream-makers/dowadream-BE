@@ -19,4 +19,18 @@ object HospitalTypes {
      */
     fun isUniversityHospital(clCd: String?, name: String): Boolean =
         clCd == "01" || (clCd in setOf("11", "21") && name.contains("대학"))
+
+    /** 심평원 진료과목코드 49 치과 */
+    const val DENTAL = "49"
+
+    /**
+     * 치과 세부 과목 코드(49 치과 ~ 61 통합치의학과, 60은 없음).
+     * 치과의원은 '치과(49)' 대신 치주과(54)·치과보철과(51) 같은 세부 과목으로만 잡혀 있어서
+     * 49 하나로 찾으면 노원구 치과 202곳 중 1곳만 나왔다(12/17 운영 데이터 확인).
+     */
+    val DENTAL_DEPT_CODES = listOf("49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59", "61")
+
+    /** 진료과목코드로 찾을 때 실제로 볼 코드들. 치과(49)는 치과 세부 과목 전부를 함께 본다. */
+    fun searchDeptCodes(deptCode: String): List<String> =
+        if (deptCode == DENTAL) DENTAL_DEPT_CODES else listOf(deptCode)
 }
