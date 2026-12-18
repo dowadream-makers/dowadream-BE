@@ -61,12 +61,19 @@ class DeviceReport(
     var measuredAtFromDevice: Boolean = true,
 )
 
-interface DeviceRepository : JpaRepository<Device, String>
+interface DeviceRepository : JpaRepository<Device, String> {
+    fun findByHospitalIdOrderById(hospitalId: Long): List<Device>
+}
 
 interface DeviceReportRepository : JpaRepository<DeviceReport, Long> {
-    /** 집계 시각 기준 (늦게 도착한 재전송분이 '지금' 평균에 섞이지 않게) */
-    @Query("SELECT AVG(r.peopleAvg) FROM DeviceReport r WHERE r.deviceId = :deviceId AND r.measuredAt >= :since")
-    fun averagePeopleSince(deviceId: String, since: OffsetDateTime): Double?
+    /** 이 병원 장치마다의 최근 평균 (그 시각 이후 보고가 있는 장치만 = 켜진 장치) */
+    @Query(
+        "SELECT AVG(r.peopleAvg) FROM DeviceReport r, Device d WHERE d.id = r.deviceId AND d.hospitalId = :hospitalId " +
+            "AND r.measuredAt >= :since GROUP BY r.deviceId",
+    )
+    fun averagePerDeviceSince(hospitalId: Long, since: OffsetDateTime): List<Double>
+
+    fun deleteByDeviceId(deviceId: String)
 
     fun findByDeviceIdAndSeq(deviceId: String, seq: Long): List<DeviceReport>
 

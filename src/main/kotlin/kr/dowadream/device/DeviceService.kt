@@ -65,7 +65,10 @@ class DeviceService(
 
         val hospital = hospitalRepository.findByIdOrNull(device.hospitalId)
             ?: return DeviceReportResponse(ok = true, duplicate = false, sensorWaiting = null)
-        val recentAvg = deviceReportRepository.averagePeopleSince(deviceId, now.minus(WaitingCalculator.SENSOR_FRESH).atOffset(ZoneOffset.UTC)) ?: req.avgWaiting
+        // 장치마다 자기 대기 구역을 센다고 보고, 최근 3분 안에 보고한 장치들의 평균을 더한다
+        val since = now.minus(WaitingCalculator.SENSOR_FRESH).atOffset(ZoneOffset.UTC)
+        val recentAvg = deviceReportRepository.averagePerDeviceSince(device.hospitalId, since)
+            .takeIf { it.isNotEmpty() }?.let(::combine) ?: req.avgWaiting
         val st = status ?: WaitingStatus(hospitalId = device.hospitalId)
         st.sensorWaiting = sensorWaiting(device.mode, req.avgWaiting, recentAvg, hospital.waitingFactor)
         st.sensorUpdatedAt = now
@@ -102,6 +105,9 @@ class DeviceService(
         MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
 
     companion object {
+        /** 켜진 장치들의 최근 평균 인원 합 */
+        fun combine(perDeviceAvg: List<Double>): Double = perDeviceAvg.sum()
+
         /** 병원 센서 대기 인원. DEMO는 방금 값 그대로, NORMAL은 최근 3분 평균 × 보정계수 */
         fun sensorWaiting(mode: DeviceMode, latestAvg: Double, recentAvg: Double, waitingFactor: Double): Int = when (mode) {
             DeviceMode.DEMO -> latestAvg.roundToInt()
