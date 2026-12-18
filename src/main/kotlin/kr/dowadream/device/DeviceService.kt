@@ -67,7 +67,7 @@ class DeviceService(
             ?: return DeviceReportResponse(ok = true, duplicate = false, sensorWaiting = null)
         // 장치마다 자기 대기 구역을 센다고 보고, 최근 3분 안에 보고한 장치들의 평균을 더한다
         val since = now.minus(WaitingCalculator.SENSOR_FRESH).atOffset(ZoneOffset.UTC)
-        val recentAvg = deviceReportRepository.averagePerDeviceSince(device.hospitalId, since)
+        val recentAvg = deviceReportRepository.averagePerDeviceSince(device.hospitalId, since, now.minus(WaitingCalculator.SENSOR_FRESH))
             .takeIf { it.isNotEmpty() }?.let(::combine) ?: req.avgWaiting
         val st = status ?: WaitingStatus(hospitalId = device.hospitalId)
         st.sensorWaiting = sensorWaiting(device.mode, req.avgWaiting, recentAvg, hospital.waitingFactor)

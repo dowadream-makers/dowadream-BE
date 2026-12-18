@@ -214,34 +214,35 @@ class HospitalPageService(
         return DeviceCreatedResponse(view(device, Instant.now()), key)
     }
 
-    /** 장치를 찾고 이 운영자가 다룰 수 있는지 확인 */
+    /** 장치를 찾음 (권한 확인은 컨트롤러에서 장치의 병원으로) */
+    @Transactional(readOnly = true)
     fun device(deviceId: String): Device =
         deviceRepository.findByIdOrNull(deviceId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "장치를 찾지 못했어요.")
 
+    // 바꿀 칸만 트랜잭션 안에서 고친다 (같은 때 온 장치 보고의 lastSeenAt 등을 덮어쓰지 않게)
+
     @Transactional
-    fun rename(device: Device, roomName: String) {
-        device.roomName = roomName.trim()
-        deviceRepository.save(device)
+    fun rename(deviceId: String, roomName: String) {
+        device(deviceId).roomName = roomName.trim()
     }
 
     @Transactional
-    fun newKey(device: Device): DeviceKeyResponse {
+    fun newKey(deviceId: String): DeviceKeyResponse {
         val key = DeviceKeys.newKey()
-        device.keyHash = DeviceKeys.hash(key)
-        deviceRepository.save(device)
+        device(deviceId).keyHash = DeviceKeys.hash(key)
         return DeviceKeyResponse(key)
     }
 
     @Transactional
-    fun delete(device: Device) {
-        deviceReportRepository.deleteByDeviceId(device.id)
-        deviceRepository.delete(device)
+    fun delete(deviceId: String) {
+        val d = device(deviceId)
+        deviceReportRepository.deleteAllOfDevice(d.id)
+        deviceRepository.delete(d)
     }
 
     @Transactional
-    fun setMode(device: Device, mode: DeviceMode) {
-        device.mode = mode
-        deviceRepository.save(device)
+    fun setMode(deviceId: String, mode: DeviceMode) {
+        device(deviceId).mode = mode
     }
 
     private fun view(d: Device, now: Instant) = DeviceAdminView(
@@ -311,19 +312,19 @@ class HospitalPageController(
     @PutMapping("/devices/{deviceId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun rename(@Parameter(hidden = true) @RequestHeader(AUTH) authorization: String, @PathVariable deviceId: String, @Valid @RequestBody req: DeviceNameRequest) {
-        service.rename(ownedDevice(authorization, deviceId).second, req.roomName)
+        service.rename(ownedDevice(authorization, deviceId).second.id, req.roomName)
     }
 
     @Operation(summary = "장치 키 다시 만들기", description = "옛 키는 바로 안 먹힙니다. 새 키를 보드 설정 화면에 다시 넣어야 보고가 이어집니다.", security = [SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)])
     @PostMapping("/devices/{deviceId}/key")
     fun newKey(@Parameter(hidden = true) @RequestHeader(AUTH) authorization: String, @PathVariable deviceId: String): DeviceKeyResponse =
-        service.newKey(ownedDevice(authorization, deviceId).second)
+        service.newKey(ownedDevice(authorization, deviceId).second.id)
 
     @Operation(summary = "장치 빼기", description = "장치와 그 보고 기록을 지웁니다.", security = [SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)])
     @DeleteMapping("/devices/{deviceId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(@Parameter(hidden = true) @RequestHeader(AUTH) authorization: String, @PathVariable deviceId: String) {
-        service.delete(ownedDevice(authorization, deviceId).second)
+        service.delete(ownedDevice(authorization, deviceId).second.id)
     }
 
     @Operation(summary = "장치 계산 방식 바꾸기 (전체 관리자만)", description = "DEMO: 방금 값 그대로(시연), NORMAL: 최근 3분 평균 합 × 보정값.", security = [SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)])
@@ -331,6 +332,6 @@ class HospitalPageController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun setMode(@Parameter(hidden = true) @RequestHeader(AUTH) authorization: String, @PathVariable deviceId: String, @Valid @RequestBody req: DeviceModeRequest) {
         adminAuth.superFrom(authorization)
-        service.setMode(service.device(deviceId), req.mode)
+        service.setMode(deviceId, req.mode)
     }
 }
