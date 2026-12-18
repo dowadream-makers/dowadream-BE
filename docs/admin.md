@@ -29,6 +29,15 @@ ADMIN_BOOTSTRAP_PASSWORD=여기에-긴-비밀번호
 - **전체 관리자**: `.env`의 `ADMIN_BOOTSTRAP_LOGIN/PASSWORD`로 만든 계정(`hospital_id` 비어 있음). 모든 탭.
 - **병원 계정**: 전체 관리자가 만든 계정(`hospital_id` 있음). 자기 병원의 대기 인원·평균 진료시간만 보고 바꿈. 다른 병원·회원·생활 도움·계정 API는 403.
 
+## 병원 전용 페이지 `/hospital` (12/18)
+
+병원 계정은 이제 `/admin` 대신 프론트 `/hospital`을 씁니다(병원 계정으로 `/admin`에 들어오면 `/hospital`로 넘어감). 전체 관리자도 `/hospital?id=병원id`로 같은 화면을 볼 수 있습니다. 설계: FE `docs/superpowers/specs/2026-12-18-hospital-page-design.md`.
+
+- **지금 앱에 보이는 값**: 직원 대기 인원 입력(기존) + **예상 시간 잠깐 직접 정하기**(5~180분, 5분 단위, 30·60·120분 유지 후 저절로 풀림). 살아 있는 동안 앱의 `waiting.source`는 `HOSPITAL`(병원 안내), `minutes`는 정한 값, 인원 정보가 없으면 `people`은 `null`.
+- **장치**: 등록(장치 ID `h{병원id}-{번호}`와 키를 한 번만 보여 줌 → 보드 설정 화면 192.168.4.1의 서버 주소·장치 ID·장치 키 칸에 넣음), 이름 바꾸기, 키 다시 만들기, 빼기(보고 기록도 지움). 시연 모드(DEMO/NORMAL)는 전체 관리자만.
+- **장치 여러 대**: 켜진 장치(최근 3분 보고)마다 최근 3분 평균을 **더한 뒤** 병원 보정값(`hospital.waiting_factor`, 0.5~1.5)을 곱함.
+- **한 분 진료 시간**: 숫자로 적기 / 하루 기록으로 계산 / 병원 기록 파일(.xlsx .xls .csv). 파일은 브라우저 안에서만 읽고 서버엔 결과 분과 근거(방법·환자 수·기간)만 옵니다(`hospital.consult_basis_*`).
+
 ## API (Swagger "운영자" 태그)
 
 | 메서드 | 주소 | 설명 |
@@ -39,7 +48,15 @@ ADMIN_BOOTSTRAP_PASSWORD=여기에-긴-비밀번호
 | DELETE | `/api/admin/members/{id}` | 회원 탈퇴 처리 |
 | GET | `/api/admin/hospitals?q=` | 병원 목록과 대기 상태 |
 | PUT | `/api/admin/hospitals/{id}/waiting` | 대기 인원 입력 (`{"people": 4}`, `null`이면 지움) |
-| PUT | `/api/admin/hospitals/{id}/consult-minutes` | 평균 진료시간 (`{"avgConsultMin": 6}`) |
+| PUT | `/api/admin/hospitals/{id}/consult-minutes` | 평균 진료시간 (`{"avgConsultMin": 6, "basis": {"method": "FILE", "count": 1240, "from": "2026-11-01", "to": "2026-11-30"}}`, basis는 선택) |
+| GET | `/api/admin/hospitals/{id}/page` | 병원 페이지 한 번에 (앱 값·잠깐 정한 분·보정값·진료 시간 근거·장치) |
+| PUT | `/api/admin/hospitals/{id}/override` | 예상 시간 잠깐 정하기 (`{"minutes": 40, "holdMinutes": 30}`, `minutes: null`이면 풀기) |
+| PUT | `/api/admin/hospitals/{id}/waiting-factor` | 장치 보정값 (`{"waitingFactor": 0.7}`, 0.5~1.5) |
+| POST | `/api/admin/hospitals/{id}/devices` | 장치 등록 (`{"roomName": "1진료실 앞"}` → `{device, key}`, 키는 이때만) |
+| PUT | `/api/admin/devices/{deviceId}` | 장치 이름 바꾸기 |
+| POST | `/api/admin/devices/{deviceId}/key` | 장치 키 다시 만들기 |
+| DELETE | `/api/admin/devices/{deviceId}` | 장치 빼기 |
+| PUT | `/api/admin/devices/{deviceId}/mode` | 계산 방식 DEMO/NORMAL (전체 관리자만) |
 | GET | `/api/admin/me` | 내 운영자 계정(전체 관리자/어느 병원) |
 | GET·POST | `/api/admin/accounts` | 운영자 계정 목록 · 병원 계정 만들기 (전체 관리자만) |
 | PUT | `/api/admin/accounts/{id}/password` | 병원 계정 비밀번호 바꾸기 |

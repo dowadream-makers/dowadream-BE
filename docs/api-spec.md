@@ -22,7 +22,8 @@
 | 🕐 | `GET /api/admin/hospitals/{id}` | 관리자용 병원 상태 (센서 마지막 수신 등) | 관리자 화면 |
 | 🕐 | `PUT /api/admin/hospitals/{id}/waiting` | 접수 대기 인원 입력 | 관리자 화면 |
 | 🕐 | `PUT /api/admin/hospitals/{id}/settings` | 평균 진료시간·보정계수 | 관리자 화면 |
-| 🕐 | `PUT /api/admin/devices/{deviceId}/demo-mode` | 시연 모드 켜고 끄기 | 관리자 화면 |
+| ✅ | `PUT /api/admin/devices/{deviceId}/mode` | 시연 모드(DEMO/NORMAL) 바꾸기, 전체 관리자만 (12/18, 자세히는 admin.md) | /hospital |
+| ✅ | `/api/admin/hospitals/{id}/page`·`override`·`waiting-factor`·`devices` | 병원 전용 페이지 (12/18, admin.md) | /hospital |
 | 🕐 | `POST /api/devices/{deviceId}/frames` | (시연 모드) 1초마다 레이더 점 좌표 | ESP32 |
 | 🕐 | `GET /api/devices/{deviceId}/live` | (시연 화면) 점 좌표 실시간 SSE | `/admin/radar` |
 | 🕐 | 병원 응답에 `openNow`, `hours` 추가 | 진료시간 (국립중앙의료원 동기화 후) | 06, 08 |
@@ -78,11 +79,11 @@
 | `departments` | string[] | 이 병원의 진료과 전체 |
 | `specialistTotal` | number \| null | 전문의 수. 없으면 "전문의 N명"을 숨김 |
 | `distanceM` | number \| null | 직선거리(미터). 위치를 안 보냈거나 병원 좌표가 없으면 null |
-| `waiting` | object \| null | **null = "정보 없음"** (최근 30분 관리자 입력도, 최근 3분 센서 보고도 없음) |
-| `waiting.people` | number | 대기 인원 |
-| `waiting.minutes` | number | 예상 대기 분 (5분 단위로 올림) |
+| `waiting` | object \| null | **null = "정보 없음"** (최근 30분 관리자 입력도, 최근 3분 센서 보고도, 병원 안내도 없음) |
+| `waiting.people` | number \| null | 대기 인원. 병원 안내(`HOSPITAL`)만 있고 인원 정보가 없으면 null |
+| `waiting.minutes` | number | 예상 대기 분 (5분 단위로 올림. 병원 안내면 병원이 정한 분) |
 | `waiting.level` | `RELAXED` \| `NORMAL` \| `BUSY` \| `FULL` | 여유 0–2 / 보통 3–5 / 혼잡 6–9 / 포화 10+ |
-| `waiting.source` | `ADMIN` \| `SENSOR` | 접수 입력값인지 센서값인지 |
+| `waiting.source` | `ADMIN` \| `SENSOR` \| `HOSPITAL` | 접수 입력값 / 센서값 / 병원이 잠깐 정한 예상 시간(병원 안내, 12/18) |
 | `waiting.updatedAt` | ISO 시각 | 마지막 확인 시각 ("3분 전 확인") |
 | `demo` | boolean | 시연용 가상 병원이면 true |
 

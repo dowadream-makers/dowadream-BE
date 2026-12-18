@@ -6,6 +6,7 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.time.Instant
+import java.time.LocalDate
 
 @Entity
 @Table(name = "hospital")
@@ -34,4 +35,10 @@ class Hospital(
     var appType: String? = null,
     var sgguCd: String? = null,
     var deptSyncedAt: Instant? = null,
+    /** 한 분 진료 시간을 무엇으로 맞췄는지: MANUAL 숫자 / DAILY 하루 기록 / FILE 병원 기록 파일 (파일 내용은 저장 안 함) */
+    var consultBasisMethod: String? = null,
+    var consultBasisCount: Int? = null,
+    var consultBasisFrom: LocalDate? = null,
+    var consultBasisTo: LocalDate? = null,
+    var consultUpdatedAt: Instant? = null,
 )
