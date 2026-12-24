@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * 식약처 DUR 품목정보(공공데이터포털 15059486)에서 병용금기·효능군 중복을 받는다.
  * - 병용금기는 제품끼리 짝지은 약 79만 줄(500건씩 1,600번쯤, 1시간 넘게 걸림)이라, 받는 대로 성분 짝으로 줄이고 원본은 버린다(메모리·저장 공간 아끼기).
- * - 매일 05:30에 보고 마지막 성공이 7일 안이면 건너뜀. 자료가 없으면 서버가 켜질 때도 받는다. 오래 걸려서 따로 돌린다(다른 예약 작업을 막지 않게).
+ * - 매일 05:30·10:30·14:30에 보고 마지막 성공이 7일 안이면 건너뜀. 자료가 없으면 서버가 켜질 때도 받는다. 오래 걸려서 따로 돌린다(다른 예약 작업을 막지 않게).
  * - 중간에 끊기면 옛 자료를 그대로 둔다.
  */
 @Component
@@ -42,7 +42,7 @@ class DurSyncJob(
         startIfStale()
     }
 
-    @Scheduled(cron = "\${app.drug.dur-sync-cron:0 30 5 * * *}", zone = "\${app.zone:Asia/Seoul}")
+    @Scheduled(cron = "\${app.drug.dur-sync-cron:0 30 5,10,14 * * *}", zone = "\${app.zone:Asia/Seoul}")
     fun startIfStale() {
         if (!client.hasKey) return
         val stale = SOURCES.filter { s -> runs.lastSuccessAt(s)?.let { Duration.between(it, Instant.now()) >= Duration.ofDays(7).minusHours(1) } ?: true }

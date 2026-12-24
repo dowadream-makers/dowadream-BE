@@ -31,8 +31,8 @@ app:
   public-data:
     # 공공데이터포털 Decoding 인증키. 비어 있으면 공공데이터 동기화를 건너뜁니다.
     key: ${PUBLIC_DATA_KEY:}
-    # 매일 04:00(서울)에 노원구 병원 동기화. 배포 직후 한 번 돌리려면 SYNC_ON_STARTUP=true
-    sync-cron: "0 0 4 * * *"
+    # 매일 04:00(서울)에 노원구 병원 동기화. 그날 못 받은 자료만 09~19시에 두 시간마다 다시 시도. 배포 직후 한 번 돌리려면 SYNC_ON_STARTUP=true
+    sync-cron: "0 0 4,9,11,13,15,17,19 * * *"
     sync-on-startup: ${SYNC_ON_STARTUP:false}
     region:
       sido-name: 서울특별시
