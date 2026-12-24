@@ -53,8 +53,9 @@ class HospitalSyncJob(
             return
         }
         try {
-            if (doneToday("HIRA_BASIS") || syncBasis()) syncDepartments()
+            val basisReady = doneToday("HIRA_BASIS") || syncBasis()
             if (!doneToday("NMC")) syncHours()
+            if (basisReady) syncDepartments() // 병원마다 한 번씩 불러 몇 시간 걸릴 수 있어 마지막에
         } finally {
             running.set(false)
         }
@@ -91,7 +92,9 @@ class HospitalSyncJob(
         if (needing.isEmpty()) return
         var done = 0
         var failed = 0
+        var failedInRow = 0
         for (h in needing) {
+            if (failedInRow == MAX_FAILED_IN_ROW) break // 심평원 서버가 멈춘 때. 남은 병원은 다음 시간에 이어서 받는다
             try {
                 val items = client.getAll(DEPT_PATH, mapOf("ykiho" to h.ykiho!!))
                 val departments = items.mapNotNull { item ->
@@ -100,8 +103,10 @@ class HospitalSyncJob(
                 }
                 store.replaceDepartments(h.id!!, departments, Instant.now())
                 done++
+                failedInRow = 0
             } catch (e: Exception) {
                 failed++
+                failedInRow++
                 log.warn("진료과목 동기화 실패 {}: {}", h.name, e.message)
             }
         }
@@ -130,6 +135,7 @@ class HospitalSyncJob(
     }
 
     companion object {
+        private const val MAX_FAILED_IN_ROW = 5
         const val BASIS_PATH = "/B551182/hospInfoServicev2/getHospBasisList"
         const val DEPT_PATH = "/B551182/MadmDtlInfoService2.8/getDgsbjtInfo2.8"
         const val NMC_PATH = "/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire"
