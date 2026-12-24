@@ -22,7 +22,7 @@
 
 ## 1. 공공데이터 → 노원구 병원만 가져오기
 
-> **구현 (2026-11-23)**: `publicdata/` 패키지와 `V5__public_data_sync.sql`. 매일 04:00(못 받은 자료는 09~19시에 두 시간마다 재시도) + `SYNC_ON_STARTUP=true`면 서버 시작 직후 1번.
+> **구현 (2026-11-23)**: `publicdata/` 패키지와 `V5__public_data_sync.sql`. 매일 04:00(못 받은 자료는 23시까지 매시간 재시도) + `SYNC_ON_STARTUP=true`면 서버 시작 직후 1번.
 > - 노원구 코드는 설정에 적지 않고, 동기화 때마다 노원구청 좌표 주변 응답의 `sgguCdNm=노원구` 항목에서 읽습니다.
 > - 2026-11-23 실제 호출로 확인: 노원구 `sidoCd=110000`, `sgguCd=110022`, 전체 **766곳**. 응답 필드 `ykiho, yadmNm, clCd, clCdNm, addr, telno, XPos, YPos, drTotCnt, mdeptSdrCnt…` 확인. 연결이 자주 끊겨 재시도 6번.
 > - 응답은 공공 API 기본값인 XML로 받습니다(`_type=json` 지원 여부와 상관없게).

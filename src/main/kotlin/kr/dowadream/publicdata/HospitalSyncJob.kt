@@ -12,7 +12,7 @@ import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 노원구 병원 공공데이터 동기화 (docs/backend-roadmap.md 1-3). 매일 04:00(서울)에 받고, 못 받은 자료만 09~19시에 두 시간마다 다시 시도한다(새벽에 공공데이터포털이 자주 응답하지 않음).
+ * 노원구 병원 공공데이터 동기화 (docs/backend-roadmap.md 1-3). 매일 04:00(서울)에 받고, 못 받은 자료만 23시까지 매시간 다시 시도한다(심평원 서버가 자주 느리거나 끊김).
  * 1) ① 심평원 병원정보: 노원구 전체 → hospital
  * 2) ② 심평원 상세정보: 병원마다 진료과목·과목별 전문의 수 → hospital_department (오늘 받은 병원은 건너뜀)
  * 3) ③ 국립중앙의료원: 노원구 목록 → ①과 짝지어 hospital_hours
@@ -24,8 +24,8 @@ class HospitalSyncJob(
     private val store: HospitalSyncStore,
     @Value("\${app.public-data.region.sido-name:서울특별시}") private val sidoName: String,
     @Value("\${app.public-data.region.sggu-name:노원구}") private val sgguName: String,
-    @Value("\${app.public-data.region.x:127.0565}") private val regionX: Double,
-    @Value("\${app.public-data.region.y:37.6543}") private val regionY: Double,
+    @Value("\${app.public-data.region.sido-cd:110000}") private val sidoCd: String,
+    @Value("\${app.public-data.region.sggu-cd:110022}") private val sgguCd: String,
     @Value("\${app.public-data.sync-on-startup:false}") private val syncOnStartup: Boolean,
     @Value("\${app.zone:Asia/Seoul}") private val zone: ZoneId,
 ) {
@@ -33,7 +33,7 @@ class HospitalSyncJob(
     private val running = AtomicBoolean(false)
 
     /** 진료과목까지 받으면 몇 시간 걸릴 때가 있어 다른 예약 작업을 막지 않게 따로 돌린다 */
-    @Scheduled(cron = "\${app.public-data.sync-cron:0 0 4,9,11,13,15,17,19 * * *}", zone = "\${app.zone:Asia/Seoul}")
+    @Scheduled(cron = "\${app.public-data.sync-cron:0 0 4-23 * * *}", zone = "\${app.zone:Asia/Seoul}")
     fun scheduled() {
         Thread({ run() }, "public-data-sync").start()
     }
@@ -53,8 +53,9 @@ class HospitalSyncJob(
             return
         }
         try {
-            if (doneToday("HIRA_BASIS") || syncBasis()) syncDepartments()
+            val basisReady = doneToday("HIRA_BASIS") || syncBasis()
             if (!doneToday("NMC")) syncHours()
+            if (basisReady) syncDepartments() // 병원마다 한 번씩 불러 몇 시간 걸릴 수 있어 마지막에
         } finally {
             running.set(false)
         }
@@ -64,19 +65,16 @@ class HospitalSyncJob(
 
     private fun doneToday(source: String): Boolean = store.lastSuccessAt(source)?.let { !it.isBefore(todayStart()) } ?: false
 
-    /** 노원구청 좌표 주변 병원 응답에서 sgguCdNm이 노원구인 항목의 시도·시군구 코드를 읽는다 */
-    internal fun resolveRegion(): Pair<String, String> {
-        val page = client.get(BASIS_PATH, mapOf("xPos" to regionX, "yPos" to regionY, "radius" to 500, "numOfRows" to 50))
-        val item = page.items.firstOrNull { it["sgguCdNm"] == sgguName && !it["sgguCd"].isNullOrBlank() }
-            ?: throw PublicDataException("$sgguName 지역 코드를 찾지 못했습니다 (응답 ${page.items.size}건)")
-        return item["sidoCd"]!! to item["sgguCd"]!!
-    }
-
     private fun syncBasis(): Boolean {
         val started = Instant.now()
         return try {
-            val (sidoCd, sgguCd) = resolveRegion()
-            val items = client.getAll(BASIS_PATH, mapOf("sidoCd" to sidoCd, "sgguCd" to sgguCd))
+            // 심평원 서버가 자주 느리거나 끊겨서 한 번에 다 받는다 (노원구 766건, 12/24 확인)
+            val page = client.get(BASIS_PATH, mapOf("sidoCd" to sidoCd, "sgguCd" to sgguCd, "pageNo" to 1, "numOfRows" to 1000))
+            val items = page.items
+            // 덜 받은 목록으로 바꾸면 빠진 병원이 폐업한 것처럼 숨겨진다
+            if (items.isEmpty() || items.size < page.totalCount || items.any { it["sgguCdNm"] != sgguName }) {
+                throw PublicDataException("$sgguName 병원 목록이 온전하지 않아 기존 목록을 둡니다 (${items.size}/${page.totalCount}건)")
+            }
             val r = store.upsertBasis(items, sgguCd, Instant.now())
             store.recordRun("HIRA_BASIS", started, r.inserted, r.updated, r.deactivated, 0)
             log.info("심평원 병원정보 {}({}): {}건, 추가 {} 변경 {} 비활성 {}", sgguName, sgguCd, items.size, r.inserted, r.updated, r.deactivated)
@@ -94,7 +92,9 @@ class HospitalSyncJob(
         if (needing.isEmpty()) return
         var done = 0
         var failed = 0
+        var failedInRow = 0
         for (h in needing) {
+            if (failedInRow == MAX_FAILED_IN_ROW) break // 심평원 서버가 멈춘 때. 남은 병원은 다음 시간에 이어서 받는다
             try {
                 val items = client.getAll(DEPT_PATH, mapOf("ykiho" to h.ykiho!!))
                 val departments = items.mapNotNull { item ->
@@ -103,8 +103,10 @@ class HospitalSyncJob(
                 }
                 store.replaceDepartments(h.id!!, departments, Instant.now())
                 done++
+                failedInRow = 0
             } catch (e: Exception) {
                 failed++
+                failedInRow++
                 log.warn("진료과목 동기화 실패 {}: {}", h.name, e.message)
             }
         }
@@ -133,6 +135,7 @@ class HospitalSyncJob(
     }
 
     companion object {
+        private const val MAX_FAILED_IN_ROW = 5
         const val BASIS_PATH = "/B551182/hospInfoServicev2/getHospBasisList"
         const val DEPT_PATH = "/B551182/MadmDtlInfoService2.8/getDgsbjtInfo2.8"
         const val NMC_PATH = "/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire"

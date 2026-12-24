@@ -15,7 +15,7 @@ class HospitalSyncJobTest {
     private val called = mutableListOf<String>()
     private val recorded = mutableListOf<Pair<String, Boolean>>()
 
-    private fun run(basisAt: Instant?, hoursAt: Instant?, basisFails: Boolean = false) {
+    private fun run(basisAt: Instant?, hoursAt: Instant?, basisFails: Boolean = false, total: Int = 1) {
         val client = mock(PublicDataClient::class.java) { call ->
             when (call.method.name) {
                 "getHasKey" -> true
@@ -24,7 +24,7 @@ class HospitalSyncJobTest {
                     called += path
                     if (basisFails && path == HospitalSyncJob.BASIS_PATH) throw PublicDataException("Read timed out")
                     if (call.method.name == "getAll") emptyList<Map<String, String>>()
-                    else PublicDataPage(listOf(mapOf("sgguCdNm" to "노원구", "sidoCd" to "11", "sgguCd" to "110")), 1)
+                    else PublicDataPage(listOf(mapOf("sgguCdNm" to "노원구")), total)
                 }
                 else -> null
             }
@@ -41,7 +41,7 @@ class HospitalSyncJobTest {
                 else -> null
             }
         }
-        HospitalSyncJob(client, store, "서울특별시", "노원구", 127.0565, 37.6543, false, ZoneId.of("Asia/Seoul")).run()
+        HospitalSyncJob(client, store, "서울특별시", "노원구", "110000", "110022", false, ZoneId.of("Asia/Seoul")).run()
     }
 
     @Test
@@ -60,5 +60,11 @@ class HospitalSyncJobTest {
     fun `어제 받은 자료는 다시 받고 오늘 받은 자료는 건너뛴다`() {
         run(basisAt = now.minus(Duration.ofDays(1)), hoursAt = now)
         assertEquals(listOf("HIRA_BASIS" to true), recorded)
+    }
+
+    @Test
+    fun `덜 받은 병원 목록은 쓰지 않는다`() {
+        run(basisAt = null, hoursAt = now, total = 766)
+        assertEquals(listOf("HIRA_BASIS" to false), recorded)
     }
 }
