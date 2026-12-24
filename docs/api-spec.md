@@ -60,6 +60,7 @@
     "lat": 37.6583,
     "lng": 127.0568,
     "specialistTotal": 2,
+    "deptSpecialistCount": 2,
     "distanceM": 446,
     "waiting": {
       "people": 4,
@@ -77,7 +78,8 @@
 |---|---|---|
 | `deptName` | string \| null | 카드의 "정형외과 · 450m" 자리. `dept`로 찾았으면 그 과, 아니면 첫 진료과, 진료과 정보가 없으면 종별(`의원`) |
 | `departments` | string[] | 이 병원의 진료과 전체 |
-| `specialistTotal` | number \| null | 전문의 수. 없으면 "전문의 N명"을 숨김 |
+| `specialistTotal` | number \| null | 병원 전체 전문의 수(모든 진료과). 없으면 숨김 |
+| `deptSpecialistCount` | number \| null | `deptName` 진료과의 전문의 수. 진료과 정보가 없으면 null |
 | `distanceM` | number \| null | 직선거리(미터). 위치를 안 보냈거나 병원 좌표가 없으면 null |
 | `waiting` | object \| null | **null = "정보 없음"** (최근 30분 관리자 입력도, 최근 3분 센서 보고도, 병원 안내도 없음) |
 | `waiting.people` | number \| null | 대기 인원. 병원 안내(`HOSPITAL`)만 있고 인원 정보가 없으면 null |
@@ -91,7 +93,7 @@
 
 ## ✅ GET /api/hospitals/{id}
 
-병원 하나. 응답 모양은 목록의 한 항목과 같습니다. `lat`, `lng` 쿼리를 주면 `distanceM`을 채웁니다.
+병원 하나. 응답 모양은 목록의 한 항목과 같습니다. `lat`, `lng` 쿼리를 주면 `distanceM`을 채웁니다. `dept`를 주면 목록과 같은 진료과(`deptName`)를 보여 줍니다.
 없는 id면 `404 NOT_FOUND`.
 
 ## ✅ GET /api/symptoms
@@ -185,7 +187,8 @@ DELETE FROM hospital WHERE is_demo AND name = '인덕대학교';  -- hospital_de
 `{ "available": true }` — `OLLAMA_URL`이 있고 Ollama가 답하면 true (1분마다 확인). false면 버튼을 숨깁니다.
 
 ### POST /api/documents/explain
-요청 `{ "text": "읽은 글자 (최대 4,000자)" }` → 응답 `{ "summary": "한두 문장", "points": ["쉬운 문장", ...], "unverifiedNumbers": ["원문에 없는 숫자"], "model": "gemma4:12b", "drugs": [{ "name": "아모디핀정", "status": "CONFIRMED", "suggestions": [] }], "unverifiedDrugs": ["원문에 없는 약 이름"] }`.
+요청 `{ "text": "읽은 글자 (최대 4,000자)" }` → 응답 `{ "summary": "한두 문장", "points": ["쉬운 문장", ...], "unverifiedNumbers": ["원문에 없는 숫자"], "model": "gemma4:12b", "drugs": [{ "name": "아모디핀정", "status": "CONFIRMED", "suggestions": [] }], "unverifiedDrugs": ["원문에 없는 약 이름"], "kind": "HOSPITAL", "kindName": "병원·검사 안내", "firstCount": 3 }`.
+`points`는 중요한 것부터이고, 앞에서 `firstCount`개가 "먼저 보세요"에 들어갈 문장입니다. `kind`: `DRUG`·`HOSPITAL`·`BILL`·`OFFICE`, 모르면 null.
 `drugs.status`: `CONFIRMED` 식약처 목록에 있음 / `CANCELLED` 허가 취소된 약 / `SIMILAR` 비슷한 이름만 있음(`suggestions`) / `NOT_FOUND` 목록에 없음. 서버가 약 목록을 아직 못 받았으면 `drugs`는 빈 배열 ([document-ai.md](document-ai.md) "약 이름 확인").
 **로그인한 회원만** (`Authorization: Bearer <회원 토큰>`, 없거나 틀리면 401). 회원마다 1시간에 10번까지(넘으면 429).
 한 번에 한 사람씩 처리하고, 기다리는 사람이 5명 이상이거나 60초 넘게 기다리면 503. 모델 답이 JSON이 아니면 502.

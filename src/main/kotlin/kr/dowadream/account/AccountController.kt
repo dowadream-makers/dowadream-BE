@@ -162,11 +162,10 @@ class AccountController(
         return TokenResponse(memberTokens.issue(member.id!!))
     }
 
-    @Operation(summary = "아이디 찾기: 인증번호 받기", description = "가입한 이메일로 6자리 인증번호(10분 유효)를 보냅니다. 같은 이메일로 다시 받기는 1분 뒤부터.")
-    @ApiResponse(responseCode = "204", description = "메일 보냄 (본문 없음)")
-    @ApiResponse(responseCode = "404", description = "그 이메일로 가입한 아이디가 없음", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @Operation(summary = "아이디 찾기: 인증번호 받기", description = "가입한 이메일로 6자리 인증번호(10분 유효)를 보냅니다. 같은 이메일로 다시 받기는 1분 뒤부터. 가입하지 않은 이메일이어도 똑같이 204를 돌려줍니다(가입 여부를 알려 주지 않음).")
+    @ApiResponse(responseCode = "204", description = "받음. 가입한 이메일이면 메일을 보냄 (본문 없음)")
     @ApiResponse(responseCode = "429", description = "1분 안에 다시 요청함", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
-    @ApiResponse(responseCode = "503", description = "서버에 메일 설정이 없거나 메일 보내기 실패", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "503", description = "서버에 메일 설정이 없음", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @PostMapping("/find-id/code")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun findIdCode(@Valid @RequestBody req: FindIdCodeRequest) = accountService.sendFindIdCode(req.email)
@@ -180,11 +179,10 @@ class AccountController(
         return FindIdResponse(member.loginId!!, member.createdAt)
     }
 
-    @Operation(summary = "비밀번호 찾기: 인증번호 받기", description = "아이디와 가입 이메일이 맞으면 그 이메일로 6자리 인증번호를 보냅니다.")
-    @ApiResponse(responseCode = "204", description = "메일 보냄 (본문 없음)")
-    @ApiResponse(responseCode = "404", description = "아이디와 이메일이 맞지 않음", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @Operation(summary = "비밀번호 찾기: 인증번호 받기", description = "아이디와 가입 이메일이 맞으면 그 이메일로 6자리 인증번호를 보냅니다. 맞지 않아도 똑같이 204를 돌려줍니다.")
+    @ApiResponse(responseCode = "204", description = "받음. 가입한 이메일이면 메일을 보냄 (본문 없음)")
     @ApiResponse(responseCode = "429", description = "1분 안에 다시 요청함", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
-    @ApiResponse(responseCode = "503", description = "서버에 메일 설정이 없거나 메일 보내기 실패", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "503", description = "서버에 메일 설정이 없음", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @PostMapping("/password-reset/code")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun resetCode(@Valid @RequestBody req: ResetCodeRequest) = accountService.sendResetCode(req.loginId, req.email)

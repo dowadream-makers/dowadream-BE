@@ -76,8 +76,7 @@ class MemberController(
         return MeResponse(m.id!!, m.nickname, m.authProvider, m.loginId, m.createdAt)
     }
 
-    /** 탈퇴: deleted_at만 채운다 */
-    @Operation(summary = "회원 탈퇴", description = "탈퇴 처리합니다. 이후 같은 토큰으로는 401이 납니다.")
+    @Operation(summary = "회원 탈퇴", description = "탈퇴하고 이름·아이디·이메일·회원 번호·학교와 도움 요청의 연락처·만날 곳을 지웁니다. 되돌릴 수 없습니다. 이후 같은 토큰으로는 401이 납니다.")
     @ApiResponse(responseCode = "204", description = "탈퇴됨 (본문 없음)")
     @ApiResponse(responseCode = "401", description = "토큰이 없거나 틀림", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @DeleteMapping

@@ -20,6 +20,11 @@ class AccountMailer(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
+    /** 메일 설정이 없으면 503. 가입 여부와 상관없이 먼저 확인한다 */
+    fun requireReady() {
+        mailSender.ifAvailable ?: throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "이메일 보내기가 아직 준비되지 않았어요. 관리자에게 알려 주세요.")
+    }
+
     fun sendCode(to: String, purpose: EmailCodes.Purpose, code: String) {
         val sender = mailSender.ifAvailable
             ?: throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "이메일 보내기가 아직 준비되지 않았어요. 관리자에게 알려 주세요.")

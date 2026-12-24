@@ -54,6 +54,7 @@ data class HelpCreateRequest(
     val memo: String? = null,
     @field:Schema(description = "연락처 (선택). 연결된 학생과 운영자만 봅니다", nullable = true, example = "010-1234-5678")
     @field:Size(max = 30, message = "연락처는 30자까지 넣어 주세요.")
+    @field:Pattern(regexp = "^\\s*$|^\\s*0\\d{1,2}[- ]?\\d{3,4}[- ]?\\d{4}\\s*$", message = "전화번호를 숫자로 넣어 주세요. 예: 010-1234-5678")
     val contact: String? = null,
 )
 

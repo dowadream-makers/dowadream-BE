@@ -2,6 +2,7 @@ package kr.dowadream.document
 
 import kr.dowadream.drug.DrugCatalog
 import kr.dowadream.drug.DrugIndex
+import kr.dowadream.drug.DrugReport
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
@@ -59,9 +60,12 @@ class DocumentExplainer(
     fun explain(text: String): DocumentExplainResponse = withSlot {
         // 약 이름을 먼저 목록과 맞춰 보고, 목록에 없는 약이 있으면 AI에게 효능을 쓰지 말라고 함께 알려 줌
         val drugs = DrugCatalog.check(text, drugIndex())
-        val json = parse(callOllama(EasyTerms.hint(text) + DrugCatalog.hint(drugs) + "<문서>\n$text\n</문서>", null, RESPONSE_SCHEMA))
+        val json = parse(callOllama(userMessage(text, drugs), null, RESPONSE_SCHEMA))
         respond(text, json, null)
     }
+
+    private fun userMessage(text: String, drugs: DrugReport) =
+        EasyTerms.hint(text) + DrugCatalog.hint(drugs) + DocumentKinds.hint(DocumentKinds.of(text)) + "<문서>\n$text\n</문서>"
 
     private fun drugIndex(): DrugIndex = drugCatalog?.index ?: DrugIndex.EMPTY
 
@@ -77,8 +81,7 @@ class DocumentExplainer(
         val text = readImage(imageBase64, onDelta)
         if (text.isEmpty()) throw ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "사진에서 글자를 찾지 못했어요. 문서가 화면에 가득 차게 다시 찍어 주세요.")
         val drugs = DrugCatalog.check(text, drugIndex())
-        val user = EasyTerms.hint(text) + DrugCatalog.hint(drugs) + "<문서>\n$text\n</문서>"
-        val json = parse(callOllamaStreaming(model, SYSTEM_PROMPT, user, null, RESPONSE_SCHEMA, CONTEXT_TOKENS, onDelta))
+        val json = parse(callOllamaStreaming(model, SYSTEM_PROMPT, userMessage(text, drugs), null, RESPONSE_SCHEMA, CONTEXT_TOKENS, onDelta))
         respond(text, json, text)
     }
 
@@ -119,22 +122,26 @@ class DocumentExplainer(
 
     private fun respond(source: String, json: JsonNode, text: String?): DocumentExplainResponse {
         val index = drugIndex()
-        val (rawSummary, rawPoints) = tidy(
-            source,
-            json.path("summary").asString("").trim(),
-            json.path("points").let { arr -> (0 until arr.size()).map { arr[it].asString("").trim() } },
-        )
+        fun sentences(key: String) = json.path(key).let { arr -> (0 until arr.size()).map { arr[it].asString("").trim() } }
+        val (rawSummary, rawFirst) = tidy(source, json.path("summary").asString("").trim(), sentences("first"))
+        val (_, rawRest) = tidy(source, "", sentences("points"))
         val names = DrugCatalog.namesIn(source, index)
         val summary = DrugCatalog.dropInventedParens(source, rawSummary, names)
-        val points = rawPoints.map { DrugCatalog.dropInventedParens(source, it, names) }
+        val first = rawFirst.map { DrugCatalog.dropInventedParens(source, it, names) }.distinct()
+        // 먼저 알 것 + 나머지를 한 목록으로 (화면은 firstCount로 가름, 옛 화면은 그대로 한 목록으로 보여 줌)
+        val points = (first + rawRest.map { DrugCatalog.dropInventedParens(source, it, names) }).distinct()
         if (summary.isEmpty() && points.isEmpty()) {
             throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI 답이 비어 있어요. 다시 눌러 주세요.")
         }
         val outputs = listOf(summary) + points
+        val kind = DocumentKinds.of(source)
         return DocumentExplainResponse(
             summary, points, unverifiedNumbers(source, outputs), model, text,
             drugs = DrugCatalog.check(source, index).checks,
             unverifiedDrugs = DrugCatalog.unverified(source, outputs, index),
+            kind = kind?.code,
+            kindName = kind?.name,
+            firstCount = first.size,
         )
     }
 
@@ -215,9 +222,10 @@ class DocumentExplainer(
             "type" to "object",
             "properties" to mapOf(
                 "summary" to mapOf("type" to "string"),
+                "first" to mapOf("type" to "array", "items" to mapOf("type" to "string")),
                 "points" to mapOf("type" to "array", "items" to mapOf("type" to "string")),
             ),
-            "required" to listOf("summary", "points"),
+            "required" to listOf("summary", "first", "points"),
         )
 
         private const val READ_CONTEXT_TOKENS = 4096

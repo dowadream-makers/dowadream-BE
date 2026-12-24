@@ -29,7 +29,7 @@ class DocumentStreamTest {
             val answer = if (req.toString().contains("\"images\"")) {
                 """{"text":"검사 전일 21시 이후 금식"}"""
             } else {
-                """{"summary":"검사 안내예요.","points":["전날 밤 9시(21시)부터 굶으세요."]}"""
+                """{"summary":"검사 안내예요.","first":["전날 밤 9시(21시)부터 굶으세요."],"points":["전날 밤 9시(21시)부터 굶으세요.","검사 안내문이에요."]}"""
             }
             ex.sendResponseHeaders(200, 0)
             ex.responseBody.use { out ->
@@ -65,6 +65,10 @@ class DocumentStreamTest {
         assertContains(events.last(), "\"result\"")
         assertContains(events.last(), "검사 안내예요.")
         assertContains(events.last(), "검사 전일 21시 이후 금식")
+        // 먼저 알 것이 앞에 오고, 되풀이한 문장은 한 번만 보냄
+        assertContains(events.last(), "\"points\":[\"전날 밤 9시(21시)부터 굶으세요.\",\"검사 안내문이에요.\"]")
+        assertContains(events.last(), "\"firstCount\":1")
+        assertContains(events.last(), "\"kind\":\"HOSPITAL\"")
         assertEquals(listOf("gemma4:e4b", "gemma4:12b"), calls)
     }
 }

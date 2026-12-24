@@ -53,6 +53,7 @@ export interface Hospital {
   lat: number | null
   lng: number | null
   specialistTotal: number | null
+  deptSpecialistCount: number | null
   distanceM: number | null
   waiting: Waiting | null // null = 정보 없음
   demo: boolean
