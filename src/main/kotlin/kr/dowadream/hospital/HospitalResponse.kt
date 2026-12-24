@@ -24,8 +24,10 @@ data class HospitalResponse(
     val lat: Double?,
     @field:Schema(description = "병원 경도", example = "127.0568", nullable = true)
     val lng: Double?,
-    @field:Schema(description = "전문의 수. 없으면 화면에서 숨김", example = "2", nullable = true)
+    @field:Schema(description = "병원 전체 전문의 수(모든 진료과). 없으면 화면에서 숨김", example = "2", nullable = true)
     val specialistTotal: Int?,
+    @field:Schema(description = "deptName 진료과의 전문의 수. 진료과 정보가 없으면 null", example = "1", nullable = true)
+    val deptSpecialistCount: Int?,
     /** 요청에 lat/lng가 있고 병원 좌표가 있을 때만 값이 있음 */
     @field:Schema(description = "사용자와의 직선거리(미터). 요청에 lat·lng가 있고 병원 좌표가 있을 때만 값이 있음", example = "446", nullable = true)
     val distanceM: Int?,

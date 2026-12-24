@@ -53,9 +53,11 @@ class HospitalController(private val hospitalService: HospitalService) {
     fun get(
         @Parameter(description = "병원 id", example = "4")
         @PathVariable id: Long,
+        @Parameter(description = "목록에서 찾던 진료과목코드 (선택). 주면 목록과 같은 진료과·전문의 수를 보여 줍니다", example = "05")
+        @RequestParam(required = false) dept: String?,
         @Parameter(description = "사용자 위도 (선택)", example = "37.6543")
         @RequestParam(required = false) lat: Double?,
         @Parameter(description = "사용자 경도 (선택)", example = "127.0565")
         @RequestParam(required = false) lng: Double?,
-    ): HospitalResponse = hospitalService.get(id, lat, lng)
+    ): HospitalResponse = hospitalService.get(id, dept, lat, lng)
 }

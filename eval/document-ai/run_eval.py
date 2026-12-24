@@ -14,7 +14,8 @@ RES = os.path.join(HERE, "..", "..", "src", "main", "resources", "document-ai")
 SYSTEM_PROMPT = open(os.path.join(RES, "system-prompt.txt"), encoding="utf-8").read().strip()
 MAX_TERMS = 40
 GUIDE = "위 풀이를 참고해서 이 말들을 쉬운 말로 바꿔 써. 괄호로 덧붙이지 말고 바꿔 쓰는 게 기본이야. 병 이름·검사 이름·약 이름·서류 이름만 원래 말을 남기고 괄호에 짧게 풀이를 붙여. 풀이를 넣어 문장이 길거나 어색해지면 문장을 새로 써. 풀이가 있어도 지킬 것이 먼저야."  # EasyTerms.GUIDE 와 같게
-SCHEMA = {"type": "object", "properties": {"summary": {"type": "string"}, "points": {"type": "array", "items": {"type": "string"}}}, "required": ["summary", "points"]}
+SCHEMA = {"type": "object", "properties": {"summary": {"type": "string"}, "first": {"type": "array", "items": {"type": "string"}}, "points": {"type": "array", "items": {"type": "string"}}},
+          "required": ["summary", "first", "points"]}
 
 
 def load_terms():
@@ -53,7 +54,28 @@ def find_terms(text):
 MONEY_REQUEST = re.compile(r"(비밀번호|인증번호)[을를]?\s*(좀\s*)?(입력|보내|알려)")  # EasyTerms.MONEY_REQUEST 와 같게
 
 
-SCAM_NOTE = "<주의>\n이 글은 비밀번호나 인증번호를 넣거나 보내라고 해. 지킬 것 6번대로 summary와 points 모두에서 보낸 곳·보낸 사람을 사실로 쓰지 말고 \"○○라고 적힌 문자예요\"처럼 써. 문서에 링크 주소가 있으면 옮기지 말고 \"링크는 누르지 마세요\"라고 써.\n</주의>\n\n"  # EasyTerms.SCAM_NOTE 와 같게
+SCAM_NOTE = "<주의>\n이 글은 비밀번호나 인증번호를 넣거나 보내라고 해. 지킬 것 6번대로 summary, first, points 모두에서 보낸 곳·보낸 사람을 사실로 쓰지 말고 \"○○라고 적힌 문자예요\"처럼 써. 문서에 링크 주소가 있으면 옮기지 말고 \"링크는 누르지 마세요\"라고 써.\n</주의>\n\n"  # EasyTerms.SCAM_NOTE 와 같게
+
+
+KINDS = [l.rstrip("\n").split("\t") for l in open(os.path.join(RES, "kinds.tsv"), encoding="utf-8") if l.strip() and not l.startswith("#")]
+
+
+def kind_of(text):  # DocumentKinds.of 와 같은 규칙
+    if MONEY_REQUEST.search(text):
+        return None
+    title = next((l for l in text.split("\n") if l.strip()), "")
+    points = lambda k: sum(3 if w in title else 1 if w in text else 0 for w in k[2].split(","))
+    best = max(KINDS, key=points)
+    return best if points(best) >= 2 else None
+
+
+def kind_hint(text):  # DocumentKinds.hint 와 같은 글
+    k = kind_of(text)
+    return f"<문서 종류>\n{k[1]}로 보여. {k[3]}\n</문서 종류>\n\n" if k else ""
+
+
+def sentences(j):  # DocumentExplainer.respond 처럼 first + points, 되풀이는 한 번만
+    return list(dict.fromkeys(str(p).strip() for p in j.get("first", []) + j.get("points", [])))
 
 
 def hint(text):  # EasyTerms.hint 와 같은 글
@@ -111,13 +133,22 @@ def drop_echo_parens(s):  # DocumentExplainer.dropEchoParens 와 같게
 LINK = re.compile(r"(https?://|www\.)\S+|[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/\S*", re.I)
 
 
+SCAM_FIRST = [  # EasyTerms.guardScam 과 같게
+    "사기 문자일 수 있어요. 적힌 대로 하지 마세요.",
+    "비밀번호·인증번호·계좌번호·신분증 사진은 보내거나 넣지 마세요.",
+    "돈을 보내기 전에 가족이나 보낸 기관에 전화로 꼭 확인하세요.",
+]
+SCAM_TOPIC = re.compile("입금|송금|보내|비밀번호|인증번호|계좌|신분증|확인하세요")
+
+
 def tidy(source, summary, points):  # DocumentExplainer.tidy 와 같게
     scam = bool(MONEY_REQUEST.search(source))
     s = drop_echo_parens(summary)
     if scam:
         s = LINK.sub("링크", s)
     p = [drop_echo_parens(x) for x in points]
-    return s, [x for x in p if x and not (scam and LINK.search(x))]
+    p = [x for x in p if x and not (scam and LINK.search(x))]
+    return s, SCAM_FIRST + [x for x in p if not SCAM_TOPIC.search(x)] if scam else p
 
 
 def norm(s):
@@ -128,7 +159,7 @@ def call(ollama, model, text, glossary):
     body = {"model": model, "stream": False, "think": False, "keep_alive": "30m", "format": SCHEMA,
             "options": {"temperature": 0.2, "num_ctx": 12288},
             "messages": [{"role": "system", "content": SYSTEM_PROMPT},
-                         {"role": "user", "content": (hint(text) if glossary else "") + f"<문서>\n{text}\n</문서>"}]}
+                         {"role": "user", "content": (hint(text) if glossary else "") + kind_hint(text) + f"<문서>\n{text}\n</문서>"}]}
     req = urllib.request.Request(ollama.rstrip("/") + "/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     t = time.time()
     with urllib.request.urlopen(req, timeout=600) as r:
@@ -139,7 +170,7 @@ def call(ollama, model, text, glossary):
 def score(doc, content):
     try:
         j = json.loads(content)
-        summary, points = tidy(doc["text"], str(j.get("summary", "")).strip(), [str(p).strip() for p in j.get("points", [])])
+        summary, points = tidy(doc["text"], str(j.get("summary", "")).strip(), sentences(j))
     except Exception:
         return {"json_ok": False, "facts": [], "facts_ok": 0, "facts_total": len(doc["facts"]), "gate": False,
                 "unverified": [], "terms_left": [], "avg_len": 0, "sentences": 0, "haeyo": 0, "long": 0, "parens": 0,

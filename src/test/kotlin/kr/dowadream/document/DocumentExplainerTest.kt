@@ -55,6 +55,11 @@ class DocumentExplainerTest {
         val (s, p) = DocumentExplainer.tidy(scam, "nhis-refund.co/kr 링크가 적힌 문자예요.", listOf("링크 주소는 http://nhis-refund.co/kr 입니다.", "링크는 누르지 마세요."))
         assertEquals("링크 링크가 적힌 문자예요.", s)
         assertEquals(listOf("링크는 누르지 마세요."), p)
+        // 12/24 채점: AI가 "입력하면 입금된다"를 "입금하라고 한다"로 뒤집어 씀
+        val (first, rest) = EasyTerms.guardScam(scam, listOf("이 문자는 환급금을 입금하라고 합니다."), listOf("환급금이 아직 안 들어왔다고 적혀 있어요."))
+        assertEquals(EasyTerms.SCAM_FIRST, first)
+        assertEquals(listOf("환급금이 아직 안 들어왔다고 적혀 있어요."), rest)
+        assertEquals(listOf("가") to listOf("나"), EasyTerms.guardScam("12월 15일에 입금하세요.", listOf("가"), listOf("나")))
         val bill = "가상계좌 및 위택스(www.wetax.go.kr)로 납부 가능"
         assertEquals(listOf("위택스(www.wetax.go.kr)로 내도 돼요."), DocumentExplainer.tidy(bill, "", listOf("위택스(www.wetax.go.kr)로 내도 돼요.")).second)
     }

@@ -18,7 +18,7 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from run_eval import SYSTEM_PROMPT, SCHEMA, RES, hint, score as score_doc  # noqa: E402
+from run_eval import SYSTEM_PROMPT, SCHEMA, RES, hint, kind_hint, score as score_doc  # noqa: E402
 
 IMAGE_INSTRUCTION = ("첨부한 사진이 <문서>야. 먼저 사진 속 글자를 보이는 그대로 text에 옮겨 적어(고치거나 보태지 말고, 안 보이는 글자는 빼). "
                      "그다음 그 글자만 보고 위 규칙대로 summary와 points를 써. points는 꼭 필요한 것만 5개 이하로 짧게 써.")  # DocumentExplainer.IMAGE_INSTRUCTION
@@ -92,7 +92,7 @@ def run_one(a, kind, models, doc, image, server, guide):
         big = len(text) > int(models[2]) or bool(checks) or (server is None and DRUG_CONTEXT.search(text))
         writer = models[1] if big else models[0]
     from run_drug_eval import drug_hint
-    user = hint(text) + (drug_hint(checks, guide) if checks else "") + f"<문서>\n{text}\n</문서>"
+    user = hint(text) + (drug_hint(checks, guide) if checks else "") + kind_hint(text) + f"<문서>\n{text}\n</문서>"
     s_out, sm = stream_chat(a.ollama, writer, SYSTEM_PROMPT, user, None, SCHEMA)
     return s_out, text, {"first": rm["first"], "read_done": rm["total"], "summary_at": rm["total"] + sm["first"],
                          "total": rm["total"] + sm["total"], "tok_per_sec": rm["tok_per_sec"], "sum_tok_per_sec": sm["tok_per_sec"],

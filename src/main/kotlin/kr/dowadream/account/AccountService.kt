@@ -61,8 +61,7 @@ class AccountService(
     /** 아이디 찾기 1단계: 가입한 이메일로 인증번호 보내기 */
     fun sendFindIdCode(email: String) {
         val mail = normalize(email)
-        memberRepository.findByEmail(mail) ?: throw notFound("이 이메일로 가입한 아이디가 없어요. 이메일을 다시 확인해 주세요.")
-        send(EmailCodes.Purpose.FIND_ID, mail)
+        send(EmailCodes.Purpose.FIND_ID, mail, registered = memberRepository.existsByEmail(mail))
     }
 
     /** 아이디 찾기 2단계: 인증번호가 맞으면 아이디를 알려 줌 */
@@ -75,31 +74,32 @@ class AccountService(
     /** 비밀번호 찾기 1단계: 아이디와 이메일이 맞으면 인증번호 보내기 */
     fun sendResetCode(loginId: String, email: String) {
         val mail = normalize(email)
-        ownerOf(loginId, mail)
-        send(EmailCodes.Purpose.RESET_PASSWORD, mail)
+        send(EmailCodes.Purpose.RESET_PASSWORD, mail, registered = findOwner(loginId, mail) != null)
     }
 
     /** 비밀번호 찾기 2단계: 인증번호가 맞으면 새 비밀번호로 바꿈 */
     @Transactional
     fun resetPassword(loginId: String, email: String, code: String, newPassword: String) {
         val mail = normalize(email)
-        val member = ownerOf(loginId, mail)
         emailCodes.verify(EmailCodes.Purpose.RESET_PASSWORD, mail, code)
+        val member = findOwner(loginId, mail) ?: throw notFound("아이디와 이메일이 맞지 않아요. 다시 확인해 주세요.")
         member.passwordHash = encoder.encode(newPassword)
         loginAttempts.succeeded(member.loginId!!)
     }
 
-    private fun ownerOf(loginId: String, mail: String): Member =
+    private fun findOwner(loginId: String, mail: String): Member? =
         memberRepository.findByLoginId(normalize(loginId))?.takeIf { it.email == mail }
-            ?: throw notFound("아이디와 이메일이 맞지 않아요. 다시 확인해 주세요.")
 
-    private fun send(purpose: EmailCodes.Purpose, mail: String) {
+    /**
+     * 가입하지 않은 이메일이어도 똑같이 답한다(남의 이메일로 가입 여부를 알아내지 못하게).
+     * 메일 보내는 시간으로도 구별되지 않게 메일은 뒤에서 보내고, 실패하면 바로 다시 받을 수 있게 번호를 지운다.
+     */
+    private fun send(purpose: EmailCodes.Purpose, mail: String, registered: Boolean) {
+        mailer.requireReady()
         val code = emailCodes.issue(purpose, mail)
-        try {
-            mailer.sendCode(mail, purpose, code)
-        } catch (e: Exception) {
-            emailCodes.cancel(purpose, mail)
-            throw e
+        if (!registered) return
+        Thread.startVirtualThread {
+            runCatching { mailer.sendCode(mail, purpose, code) }.onFailure { emailCodes.cancel(purpose, mail) }
         }
     }
 

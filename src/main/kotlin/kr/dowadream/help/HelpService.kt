@@ -84,7 +84,11 @@ class HelpService(
     fun mine(memberId: Long): List<HelpRequestResponse> {
         memberService.me(memberId)
         val list = repo.findByRequesterIdOrderByMeetAtDesc(memberId)
-        return views(list, Viewer.OWNER)
+        val now = clock.instant()
+        // 진행 중인 요청을 먼저(가까운 날부터), 끝나거나 취소된 요청은 뒤에(최근 것부터)
+        val (active, ended) = list.partition { it.status == HelpStatus.OPEN.name || it.status == HelpStatus.MATCHED.name }
+        val (coming, past) = active.partition { it.meetAt >= now }
+        return views(coming.sortedBy { it.meetAt } + past + ended, Viewer.OWNER)
     }
 
     @Transactional

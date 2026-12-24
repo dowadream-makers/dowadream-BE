@@ -20,7 +20,7 @@ import argparse, json, os, re, sys, time, urllib.request
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from run_eval import SYSTEM_PROMPT, SCHEMA, RES, hint, tidy, norm, unverified_numbers  # noqa: E402
+from run_eval import SYSTEM_PROMPT, SCHEMA, RES, hint, kind_hint, sentences, tidy, norm, unverified_numbers  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATUS_LINE = {  # DrugCatalog.hint 와 같게
@@ -103,7 +103,7 @@ def base_name(name):
 def score(doc, checks, content, server):
     try:
         j = json.loads(content)
-        summary, points = tidy(doc["text"], str(j.get("summary", "")).strip(), [str(p).strip() for p in j.get("points", [])])
+        summary, points = tidy(doc["text"], str(j.get("summary", "")).strip(), sentences(j))
     except Exception:
         return {"json_ok": False, "gate": False, "problems": ["JSON 실패"], "summary": "", "points": [], "raw": content[:300]}
     names = [c["name"] for c in checks]
@@ -170,7 +170,7 @@ def main():
     for run in range(1, a.runs + 1):
         for d in docs:
             checks = server.check(d["text"])
-            user = hint(d["text"]) + drug_hint(checks, guide) + f"<문서>\n{d['text']}\n</문서>"
+            user = hint(d["text"]) + drug_hint(checks, guide) + kind_hint(d["text"]) + f"<문서>\n{d['text']}\n</문서>"
             try:
                 content, sec = call(a.ollama, a.model, user)
             except Exception as e:

@@ -48,10 +48,11 @@ class HospitalService(
         }
     }
 
-    fun get(id: Long, lat: Double?, lng: Double?): HospitalResponse {
+    /** deptCode를 주면 목록과 같은 진료과로 보여 준다 */
+    fun get(id: Long, deptCode: String?, lat: Double?, lng: Double?): HospitalResponse {
         val hospital = hospitalRepository.findByIdOrNull(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val departments = hospitalRepository.findDepartments(listOf(id))
-        return toResponse(hospital, departments, null, waitingStatusRepository.findByIdOrNull(id), lat, lng, Instant.now())
+        return toResponse(hospital, departments, deptCode, waitingStatusRepository.findByIdOrNull(id), lat, lng, Instant.now())
     }
 
     private fun toResponse(
@@ -62,38 +63,49 @@ class HospitalService(
         lat: Double?,
         lng: Double?,
         now: Instant,
-    ) = HospitalResponse(
-        id = h.id!!,
-        name = h.name,
-        deptName = cardDeptName(h, departments, deptCode),
-        departments = departments.map { it.deptName },
-        typeName = h.typeName,
-        phone = h.phone,
-        address = h.address,
-        lat = h.lat,
-        lng = h.lng,
-        specialistTotal = h.specialistTotal,
-        distanceM = if (lat != null && lng != null && h.lat != null && h.lng != null) distanceMeters(lat, lng, h.lat!!, h.lng!!) else null,
-        waiting = WaitingCalculator.calculate(
-            adminWaiting = status?.adminWaiting,
-            adminUpdatedAt = status?.adminUpdatedAt,
-            sensorWaiting = status?.sensorWaiting,
-            sensorUpdatedAt = status?.sensorUpdatedAt,
-            avgConsultMin = h.avgConsultMin,
-            doctorCount = h.doctorTotal,
-            now = now,
-            overrideMinutes = status?.overrideMinutes,
-            overrideUntil = status?.overrideUntil,
-            overrideSetAt = status?.overrideSetAt,
-        ),
-        demo = h.isDemo,
-    )
+    ): HospitalResponse {
+        val shown = shownDepartments(departments, deptCode)
+        return HospitalResponse(
+            id = h.id!!,
+            name = h.name,
+            deptName = cardDeptName(h, shown, deptCode),
+            departments = departments.map { it.deptName },
+            typeName = h.typeName,
+            phone = h.phone,
+            address = h.address,
+            lat = h.lat,
+            lng = h.lng,
+            specialistTotal = h.specialistTotal,
+            deptSpecialistCount = shown.mapNotNull { it.specialistCount }.takeIf { it.isNotEmpty() }?.sum(),
+            distanceM = if (lat != null && lng != null && h.lat != null && h.lng != null) distanceMeters(lat, lng, h.lat!!, h.lng!!) else null,
+            waiting = WaitingCalculator.calculate(
+                adminWaiting = status?.adminWaiting,
+                adminUpdatedAt = status?.adminUpdatedAt,
+                sensorWaiting = status?.sensorWaiting,
+                sensorUpdatedAt = status?.sensorUpdatedAt,
+                avgConsultMin = h.avgConsultMin,
+                doctorCount = h.doctorTotal,
+                now = now,
+                overrideMinutes = status?.overrideMinutes,
+                overrideUntil = status?.overrideUntil,
+                overrideSetAt = status?.overrideSetAt,
+            ),
+            demo = h.isDemo,
+        )
+    }
 
-    /** 카드에 보여 줄 진료과. 치과(49)로 찾았는데 세부 과목(치주과 등)만 있으면 '치과'로 보여 준다. */
-    private fun cardDeptName(h: Hospital, departments: List<DepartmentRow>, deptCode: String?): String? {
-        departments.find { it.deptCode == deptCode }?.let { return it.deptName }
-        if (deptCode == HospitalTypes.DENTAL && departments.any { it.deptCode in HospitalTypes.DENTAL_DEPT_CODES }) return "치과"
-        return departments.firstOrNull()?.deptName ?: h.typeName
+    /** 카드에 보여 줄 진료과: 찾은 과, 없으면 첫 진료과. 치과(49)로 찾았는데 세부 과목(치주과 등)만 있으면 그 과목 모두 */
+    private fun shownDepartments(departments: List<DepartmentRow>, deptCode: String?): List<DepartmentRow> {
+        departments.find { it.deptCode == deptCode }?.let { return listOf(it) }
+        if (deptCode == HospitalTypes.DENTAL) departments.filter { it.deptCode in HospitalTypes.DENTAL_DEPT_CODES }.ifEmpty { null }?.let { return it }
+        return departments.take(1)
+    }
+
+    /** shownDepartments가 고른 진료과의 이름. 치과 세부 과목이면 '치과', 진료과 정보가 없으면 종별 */
+    private fun cardDeptName(h: Hospital, shown: List<DepartmentRow>, deptCode: String?): String? = when {
+        shown.isEmpty() -> h.typeName
+        deptCode == HospitalTypes.DENTAL && shown.first().deptCode in HospitalTypes.DENTAL_DEPT_CODES && shown.first().deptCode != deptCode -> "치과"
+        else -> shown.first().deptName
     }
 
     /** 두 좌표 사이 직선거리(미터, 하버사인 공식) */

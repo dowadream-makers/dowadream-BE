@@ -15,7 +15,7 @@ interface HospitalRepository : JpaRepository<Hospital, Long> {
 
     @Query(
         value = """
-            SELECT hospital_id AS hospitalId, dept_code AS deptCode, dept_name AS deptName
+            SELECT hospital_id AS hospitalId, dept_code AS deptCode, dept_name AS deptName, specialist_count AS specialistCount
             FROM hospital_department WHERE hospital_id IN (:hospitalIds) ORDER BY dept_code
         """,
         nativeQuery = true,
@@ -27,4 +27,5 @@ interface DepartmentRow {
     val hospitalId: Long
     val deptCode: String
     val deptName: String
+    val specialistCount: Int?
 }

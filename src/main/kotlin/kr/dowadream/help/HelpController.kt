@@ -62,7 +62,7 @@ class HelpController(
         @Valid @RequestBody req: HelpCreateRequest,
     ) = help.create(tokens.memberIdFrom(authorization), req)
 
-    @Operation(summary = "내 요청 목록 (어르신)", description = "만날 시각 최근 순. 학생이 연결되면 helper에 이름·학교가 들어 있습니다.")
+    @Operation(summary = "내 요청 목록 (어르신)", description = "진행 중인 요청이 먼저(가까운 날부터), 그다음 지났거나 끝난 요청(최근 것부터). 학생이 연결되면 helper에 이름·학교가 들어 있습니다.")
     @GetMapping("/requests/mine")
     fun mine(@Parameter(hidden = true) @RequestHeader(AUTH) authorization: String) = help.mine(tokens.memberIdFrom(authorization))
 

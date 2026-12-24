@@ -20,7 +20,7 @@ data class DocumentExplainRequest(
 data class DocumentExplainResponse(
     @field:Schema(description = "무슨 문서인지 한두 문장 요약", example = "보건소에서 보낸 건강검진 재검사 안내예요.")
     val summary: String,
-    @field:Schema(description = "쉬운 말로 풀어 쓴 핵심 문장들", example = "[\"12월 15일부터 12월 31일 사이에 다시 검사를 받으세요.\", \"검사 전날 밤 9시부터는 아무것도 드시지 마세요.\"]")
+    @field:Schema(description = "쉬운 말로 풀어 쓴 핵심 문장들. 중요한 것부터", example = "[\"12월 15일부터 12월 31일 사이에 다시 검사를 받으세요.\", \"검사 전날 밤 9시부터는 아무것도 드시지 마세요.\"]")
     val points: List<String>,
     @field:Schema(description = "AI 글에는 있는데 원문에서 찾지 못한 숫자. 있으면 화면에 '원문과 다를 수 있어요'를 띄움", example = "[]")
     val unverifiedNumbers: List<String>,
@@ -32,6 +32,12 @@ data class DocumentExplainResponse(
     val drugs: List<DrugCheck> = emptyList(),
     @field:Schema(description = "AI 글에는 있는데 원문에서 찾지 못한 약 이름. 있으면 화면에 '원문에 없는 약 이름이 있어요'를 띄움", example = "[]")
     val unverifiedDrugs: List<String> = emptyList(),
+    @field:Schema(description = "문서 종류. DRUG(약 안내), HOSPITAL(병원·검사), BILL(고지서·영수증), OFFICE(관공서·복지). 모르겠으면 null", example = "HOSPITAL", nullable = true)
+    val kind: String? = null,
+    @field:Schema(description = "화면에 보여 줄 문서 종류 이름", example = "병원·검사 안내", nullable = true)
+    val kindName: String? = null,
+    @field:Schema(description = "points 앞에서부터 몇 개가 '꼭 먼저 알아 두실 것'인지. 0이면 나누지 않음", example = "3")
+    val firstCount: Int = 0,
 )
 
 @Schema(description = "AI가 직접 읽을 문서 사진")

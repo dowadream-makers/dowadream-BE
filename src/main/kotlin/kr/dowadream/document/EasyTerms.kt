@@ -33,7 +33,24 @@ object EasyTerms {
     private val MONEY_REQUEST = Regex("""(비밀번호|인증번호)[을를]?\s*(좀\s*)?(입력|보내|알려)""")
 
     /** 의심 문자엔 용어 풀이 대신 이 주의를 붙인다. 아무것도 안 붙이면 summary에 보낸 곳을 사실처럼 썼다(채점 결과) */
-    const val SCAM_NOTE = "<주의>\n이 글은 비밀번호나 인증번호를 넣거나 보내라고 해. 지킬 것 6번대로 summary와 points 모두에서 보낸 곳·보낸 사람을 사실로 쓰지 말고 \"○○라고 적힌 문자예요\"처럼 써. 문서에 링크 주소가 있으면 옮기지 말고 \"링크는 누르지 마세요\"라고 써.\n</주의>\n\n"
+    const val SCAM_NOTE = "<주의>\n이 글은 비밀번호나 인증번호를 넣거나 보내라고 해. 지킬 것 6번대로 summary, first, points 모두에서 보낸 곳·보낸 사람을 사실로 쓰지 말고 \"○○라고 적힌 문자예요\"처럼 써. 문서에 링크 주소가 있으면 옮기지 말고 \"링크는 누르지 마세요\"라고 써.\n</주의>\n\n"
+
+    /**
+     * 의심 문자에 맨 먼저 보여 줄 말. AI에게 맡기면 "입력하면 입금된다"를 "입금하라고 한다"로 뒤집어 쓰거나 비밀번호 주의를 빠뜨려서(12/24 채점) 정해 둔 말을 쓴다.
+     * run_eval.py의 SCAM_FIRST와 같게
+     */
+    val SCAM_FIRST = listOf(
+        "사기 문자일 수 있어요. 적힌 대로 하지 마세요.",
+        "비밀번호·인증번호·계좌번호·신분증 사진은 보내거나 넣지 마세요.",
+        "돈을 보내기 전에 가족이나 보낸 기관에 전화로 꼭 확인하세요.",
+    )
+
+    /** 정해 둔 말과 겹치거나 거꾸로 옮기기 쉬운 AI 문장 */
+    private val SCAM_TOPIC = Regex("입금|송금|보내|비밀번호|인증번호|계좌|신분증|확인하세요")
+
+    /** 의심 문자면 정해 둔 말을 앞에 두고, AI 문장은 겹치지 않는 것만 남긴다. 아니면 그대로 */
+    fun guardScam(source: String, first: List<String>, rest: List<String>): Pair<List<String>, List<String>> =
+        if (isMoneyRequest(source)) SCAM_FIRST to (first + rest).filterNot { SCAM_TOPIC.containsMatchIn(it) } else first to rest
 
     fun isMoneyRequest(text: String): Boolean = MONEY_REQUEST.containsMatchIn(text)
 
