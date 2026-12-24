@@ -40,6 +40,10 @@ data class DrugCatalogStatus(
     val lastSuccessAt: Instant?,
     @field:Schema(description = "마지막 시도의 오류 (성공했으면 null). SERVICE_KEY_IS_NOT_REGISTERED_ERROR면 공공데이터포털에서 활용신청이 필요함", nullable = true)
     val lastError: String?,
+    @field:Schema(description = "약끼리 맞춰 보는 자료(식약처 DUR)를 받아 두었는지", example = "true")
+    val interactionsReady: Boolean,
+    @field:Schema(description = "DUR 자료를 지금 받는 중인지 (처음엔 1시간 넘게 걸림)", example = "false")
+    val interactionsRunning: Boolean,
 )
 
 @Tag(name = "운영자")
@@ -49,6 +53,7 @@ class DrugAdminController(
     private val adminAuth: AdminAuth,
     private val catalog: DrugCatalog,
     private val job: DrugSyncJob,
+    private val dur: DurSyncJob,
 ) {
     @Operation(summary = "약 이름 목록 상태", description = "식약처 의약품 제품 허가정보를 몇 건 받아 두었는지, 마지막 동기화 결과를 봅니다.", security = [SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)])
     @ApiResponse(responseCode = "401", description = "운영자 토큰이 없거나 틀림", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
@@ -86,5 +91,5 @@ class DrugAdminController(
         return catalog.check(req.text).checks
     }
 
-    private fun currentStatus() = DrugCatalogStatus(catalog.productCount(), catalog.index.size, job.isRunning, job.lastSuccessAt(), job.lastError())
+    private fun currentStatus() = DrugCatalogStatus(catalog.productCount(), catalog.index.size, job.isRunning, job.lastSuccessAt(), job.lastError(), !dur.index.isEmpty, dur.isRunning)
 }

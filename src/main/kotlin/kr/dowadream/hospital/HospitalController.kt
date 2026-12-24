@@ -7,16 +7,26 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import kr.dowadream.common.ErrorResponse
+import kr.dowadream.publicdata.HospitalSyncStore
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
+
+@Schema(description = "공공데이터를 마지막으로 받은 시각")
+data class HospitalDataDates(
+    @field:Schema(description = "병원 이름·주소·전화·의사 수 (건강보험심사평가원)", nullable = true)
+    val basis: Instant?,
+    @field:Schema(description = "진료 시간 (국립중앙의료원)", nullable = true)
+    val hours: Instant?,
+)
 
 @Tag(name = "병원", description = "노원구 병원 목록·상세와 지금 대기 현황")
 @RestController
 @RequestMapping("/api/hospitals")
-class HospitalController(private val hospitalService: HospitalService) {
+class HospitalController(private val hospitalService: HospitalService, private val syncStore: HospitalSyncStore) {
 
     /**
      * 예: GET /api/hospitals?dept=05&lat=37.65&lng=127.05
@@ -45,6 +55,11 @@ class HospitalController(private val hospitalService: HospitalService) {
         @Parameter(description = "사용자 경도. lat과 함께 줘야 거리순", example = "127.0565")
         @RequestParam(required = false) lng: Double?,
     ): List<HospitalResponse> = hospitalService.list(dept, q, ids, lat, lng)
+
+    @Operation(summary = "병원 정보를 받은 날", description = "심평원·국립중앙의료원 공공데이터를 마지막으로 성공해서 받은 시각. '서비스 안내'에 날짜로 보여 줍니다.")
+    @ApiResponse(responseCode = "200", description = "받은 시각 (아직 없으면 null)")
+    @GetMapping("/updated-at")
+    fun updatedAt() = HospitalDataDates(basis = syncStore.lastSuccessAt("HIRA_BASIS"), hours = syncStore.lastSuccessAt("NMC"))
 
     @Operation(summary = "병원 하나", description = "응답 모양은 목록의 한 항목과 같습니다. lat·lng를 주면 distanceM을 채웁니다.")
     @ApiResponse(responseCode = "200", description = "병원 정보")

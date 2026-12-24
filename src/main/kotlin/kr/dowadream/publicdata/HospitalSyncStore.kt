@@ -104,6 +104,10 @@ class HospitalSyncStore(
         }
     }
 
+    @Transactional(readOnly = true)
+    fun lastSuccessAt(source: String): Instant? =
+        jdbc.query("SELECT max(finished_at) FROM sync_run WHERE source = ? AND error IS NULL", { rs, _ -> rs.getTimestamp(1)?.toInstant() }, source).firstOrNull()
+
     fun recordRun(
         source: String,
         startedAt: Instant,

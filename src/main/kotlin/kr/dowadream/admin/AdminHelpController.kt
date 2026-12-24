@@ -1,5 +1,9 @@
 package kr.dowadream.admin
 
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.http.HttpStatus
+import kr.dowadream.help.HelperStatus
+import kr.dowadream.help.HelpReportResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
@@ -50,6 +54,46 @@ class AdminHelpController(
     fun students(@Parameter(hidden = true) @RequestHeader(AUTH) authorization: String): List<HelpStudentResponse> {
         adminAuth.superFrom(authorization)
         return help.adminStudents()
+    }
+
+    @Operation(summary = "학생 봉사자 승인", description = "승인한 학생만 어르신 요청을 보고 수락할 수 있습니다. 학교를 바꾸면 다시 승인해야 합니다.")
+    @PostMapping("/help/students/{id}/approve")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun approve(
+        @Parameter(hidden = true) @RequestHeader(AUTH) authorization: String,
+        @Parameter(description = "학생 회원 id") @PathVariable id: Long,
+    ) {
+        adminAuth.superFrom(authorization)
+        help.adminSetHelperStatus(id, HelperStatus.APPROVED)
+    }
+
+    @Operation(summary = "학생 봉사자 막기", description = "더는 요청을 보거나 수락하지 못합니다. 약속해 둔 도움은 다른 학생을 기다리는 상태로 돌아갑니다.")
+    @PostMapping("/help/students/{id}/block")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun block(
+        @Parameter(hidden = true) @RequestHeader(AUTH) authorization: String,
+        @Parameter(description = "학생 회원 id") @PathVariable id: Long,
+    ) {
+        adminAuth.superFrom(authorization)
+        help.adminSetHelperStatus(id, HelperStatus.BLOCKED)
+    }
+
+    @Operation(summary = "신고 목록", description = "최근 신고 순. 신고된 도움 요청이 함께 들어 있습니다.")
+    @GetMapping("/help/reports")
+    fun reports(@Parameter(hidden = true) @RequestHeader(AUTH) authorization: String): List<HelpReportResponse> {
+        adminAuth.superFrom(authorization)
+        return help.adminReports()
+    }
+
+    @Operation(summary = "신고 확인 마침")
+    @PostMapping("/help/reports/{id}/handled")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun reportHandled(
+        @Parameter(hidden = true) @RequestHeader(AUTH) authorization: String,
+        @Parameter(description = "신고 id") @PathVariable id: Long,
+    ) {
+        adminAuth.superFrom(authorization)
+        help.adminHandleReport(id)
     }
 
     @Operation(summary = "학생 직접 연결", description = "아무도 수락하지 않은 요청에 운영자가 학생을 붙입니다. 이미 연결돼 있으면 바꿉니다.")

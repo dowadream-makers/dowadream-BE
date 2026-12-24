@@ -3,6 +3,8 @@ package kr.dowadream.document
 import kr.dowadream.drug.DrugCatalog
 import kr.dowadream.drug.DrugIndex
 import kr.dowadream.drug.DrugReport
+import kr.dowadream.drug.DurIndex
+import kr.dowadream.drug.DurSyncJob
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
@@ -30,6 +32,8 @@ class DocumentExplainer(
     private val drugCatalog: DrugCatalog? = null,
     /** 사진 글자 옮겨 적기만 하는 작은 모델. 비우면 model이 읽기까지 함 (12/7 채점: e4b가 읽기 2배 빠르고 글자 오류 0~1%로 같음) */
     @Value("\${app.document-ai.read-model:gemma4:e4b}") private val readModel: String = "gemma4:e4b",
+    /** 식약처 DUR 자료 (문서에 적힌 약끼리 맞춰 봄) */
+    private val dur: DurSyncJob? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val restClient = RestClient.builder()
@@ -135,13 +139,15 @@ class DocumentExplainer(
         }
         val outputs = listOf(summary) + points
         val kind = DocumentKinds.of(source)
+        val drugs = DrugCatalog.check(source, index).checks
         return DocumentExplainResponse(
             summary, points, unverifiedNumbers(source, outputs), model, text,
-            drugs = DrugCatalog.check(source, index).checks,
+            drugs = drugs,
             unverifiedDrugs = DrugCatalog.unverified(source, outputs, index),
             kind = kind?.code,
             kindName = kind?.name,
             firstCount = first.size,
+            interactions = (dur?.index ?: DurIndex.EMPTY).check(drugs),
         )
     }
 

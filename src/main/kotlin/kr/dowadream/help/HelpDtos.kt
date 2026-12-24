@@ -18,6 +18,8 @@ data class HelpProfile(
     val schoolName: String?,
     @field:Schema(description = "학교 급 (학생만): UNIV 대학교(비교과), HIGH 고등학교·MIDDLE 중학교(봉사시간)", nullable = true, example = "UNIV")
     val schoolLevel: String?,
+    @field:Schema(description = "학생만: PENDING(운영자 확인 기다림), APPROVED(수락할 수 있음), BLOCKED(이용할 수 없음)", nullable = true, example = "APPROVED")
+    val helperStatus: String?,
 )
 
 @Schema(description = "역할 정하기")
@@ -143,4 +145,29 @@ data class HelpStudentResponse(
     val confirmed: Int,
     @field:Schema(description = "확인된 활동 시간 합계", example = "6.0")
     val totalHours: BigDecimal,
+    @field:Schema(description = "PENDING(확인 기다림), APPROVED(승인), BLOCKED(막음)", example = "PENDING")
+    val helperStatus: String,
+)
+
+@Schema(description = "생활 도움 신고하기")
+data class HelpReportRequest(
+    @field:Schema(description = "NO_SHOW 약속한 때 오지 않음, MONEY 돈이나 물건을 달라고 함, RUDE 말이나 행동이 불편함, OTHER 다른 문제", example = "NO_SHOW")
+    @field:Pattern(regexp = "^(NO_SHOW|MONEY|RUDE|OTHER)$", message = "신고 이유를 골라 주세요.")
+    val reason: String,
+)
+
+@Schema(description = "운영자: 신고 한 건")
+data class HelpReportResponse(
+    @field:Schema(description = "신고 id", example = "3")
+    val id: Long,
+    @field:Schema(description = "신고 이유", example = "약속한 때 오지 않음")
+    val reasonName: String,
+    @field:Schema(description = "신고한 사람이 어르신이면 ELDER, 학생이면 STUDENT", example = "ELDER")
+    val reporterRole: String,
+    @field:Schema(description = "신고한 시각")
+    val createdAt: Instant,
+    @field:Schema(description = "운영자가 확인을 마친 시각", nullable = true)
+    val handledAt: Instant?,
+    @field:Schema(description = "신고된 도움 요청")
+    val request: HelpRequestResponse,
 )

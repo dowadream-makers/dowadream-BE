@@ -10,6 +10,7 @@
 |---|---|---|---|
 | ✅ | `GET /api/hospitals` | 병원 목록 (진료과·이름·id로 거르기, 거리순) | 06, 07, 15 |
 | ✅ | `GET /api/hospitals/{id}` | 병원 하나 | 08, 09, 10 |
+| ✅ | `GET /api/hospitals/updated-at` | 공공데이터를 마지막으로 받은 시각 (`basis` 심평원, `hours` 국립중앙의료원) | 서비스 안내 |
 | ✅ | `GET /api/symptoms` | 증상 칩과 진료과 안내 | 03, 04, 06 안내 줄 |
 | ✅ | `POST /api/devices/{deviceId}/reports` | 장치 보고 (평소 60초, 시연 10초마다) | ESP32 |
 | ✅ | `GET /api/devices/{deviceId}/status` | 시연 장치 실시간 현황과 최근 보고 10개 (로그인 없이, 시연 병원 장치만) | 01 홈 |
