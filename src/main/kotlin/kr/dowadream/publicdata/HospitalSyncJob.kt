@@ -12,7 +12,7 @@ import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 노원구 병원 공공데이터 동기화 (docs/backend-roadmap.md 1-3). 매일 04:00(서울).
+ * 노원구 병원 공공데이터 동기화 (docs/backend-roadmap.md 1-3). 매일 04:00(서울)에 받고, 못 받은 자료만 09~19시에 두 시간마다 다시 시도한다(새벽에 공공데이터포털이 자주 응답하지 않음).
  * 1) ① 심평원 병원정보: 노원구 전체 → hospital
  * 2) ② 심평원 상세정보: 병원마다 진료과목·과목별 전문의 수 → hospital_department (오늘 받은 병원은 건너뜀)
  * 3) ③ 국립중앙의료원: 노원구 목록 → ①과 짝지어 hospital_hours
@@ -32,8 +32,11 @@ class HospitalSyncJob(
     private val log = LoggerFactory.getLogger(javaClass)
     private val running = AtomicBoolean(false)
 
-    @Scheduled(cron = "\${app.public-data.sync-cron:0 0 4 * * *}", zone = "\${app.zone:Asia/Seoul}")
-    fun scheduled() = run()
+    /** 진료과목까지 받으면 몇 시간 걸릴 때가 있어 다른 예약 작업을 막지 않게 따로 돌린다 */
+    @Scheduled(cron = "\${app.public-data.sync-cron:0 0 4,9,11,13,15,17,19 * * *}", zone = "\${app.zone:Asia/Seoul}")
+    fun scheduled() {
+        Thread({ run() }, "public-data-sync").start()
+    }
 
     @EventListener(ApplicationReadyEvent::class)
     fun onStartup() {
@@ -50,13 +53,16 @@ class HospitalSyncJob(
             return
         }
         try {
-            if (!syncBasis()) return
-            syncDepartments()
-            syncHours()
+            if (doneToday("HIRA_BASIS") || syncBasis()) syncDepartments()
+            if (!doneToday("NMC")) syncHours()
         } finally {
             running.set(false)
         }
     }
+
+    private fun todayStart(): Instant = LocalDate.now(zone).atStartOfDay(zone).toInstant()
+
+    private fun doneToday(source: String): Boolean = store.lastSuccessAt(source)?.let { !it.isBefore(todayStart()) } ?: false
 
     /** 노원구청 좌표 주변 병원 응답에서 sgguCdNm이 노원구인 항목의 시도·시군구 코드를 읽는다 */
     internal fun resolveRegion(): Pair<String, String> {
@@ -84,10 +90,11 @@ class HospitalSyncJob(
 
     private fun syncDepartments() {
         val started = Instant.now()
-        val todayStart = LocalDate.now(zone).atStartOfDay(zone).toInstant()
+        val needing = store.needingDepartments(todayStart())
+        if (needing.isEmpty()) return
         var done = 0
         var failed = 0
-        for (h in store.needingDepartments(todayStart)) {
+        for (h in needing) {
             try {
                 val items = client.getAll(DEPT_PATH, mapOf("ykiho" to h.ykiho!!))
                 val departments = items.mapNotNull { item ->
