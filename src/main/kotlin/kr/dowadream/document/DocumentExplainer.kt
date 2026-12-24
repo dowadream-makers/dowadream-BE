@@ -123,8 +123,8 @@ class DocumentExplainer(
     private fun respond(source: String, json: JsonNode, text: String?): DocumentExplainResponse {
         val index = drugIndex()
         fun sentences(key: String) = json.path(key).let { arr -> (0 until arr.size()).map { arr[it].asString("").trim() } }
-        val (rawSummary, rawFirst) = tidy(source, json.path("summary").asString("").trim(), sentences("first"))
-        val (_, rawRest) = tidy(source, "", sentences("points"))
+        val (rawSummary, aiFirst) = tidy(source, json.path("summary").asString("").trim(), sentences("first"))
+        val (rawFirst, rawRest) = EasyTerms.guardScam(source, aiFirst, tidy(source, "", sentences("points")).second)
         val names = DrugCatalog.namesIn(source, index)
         val summary = DrugCatalog.dropInventedParens(source, rawSummary, names)
         val first = rawFirst.map { DrugCatalog.dropInventedParens(source, it, names) }.distinct()

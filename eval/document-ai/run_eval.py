@@ -133,13 +133,22 @@ def drop_echo_parens(s):  # DocumentExplainer.dropEchoParens 와 같게
 LINK = re.compile(r"(https?://|www\.)\S+|[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/\S*", re.I)
 
 
+SCAM_FIRST = [  # EasyTerms.guardScam 과 같게
+    "사기 문자일 수 있어요. 적힌 대로 하지 마세요.",
+    "비밀번호·인증번호·계좌번호·신분증 사진은 보내거나 넣지 마세요.",
+    "돈을 보내기 전에 가족이나 보낸 기관에 전화로 꼭 확인하세요.",
+]
+SCAM_TOPIC = re.compile("입금|송금|보내|비밀번호|인증번호|계좌|신분증|확인하세요")
+
+
 def tidy(source, summary, points):  # DocumentExplainer.tidy 와 같게
     scam = bool(MONEY_REQUEST.search(source))
     s = drop_echo_parens(summary)
     if scam:
         s = LINK.sub("링크", s)
     p = [drop_echo_parens(x) for x in points]
-    return s, [x for x in p if x and not (scam and LINK.search(x))]
+    p = [x for x in p if x and not (scam and LINK.search(x))]
+    return s, SCAM_FIRST + [x for x in p if not SCAM_TOPIC.search(x)] if scam else p
 
 
 def norm(s):
