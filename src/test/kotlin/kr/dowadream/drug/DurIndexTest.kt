@@ -62,4 +62,36 @@ class DurIndexTest {
         assertEquals<Map<Pair<String, String>, String?>>(mapOf(("A" to "B") to "이유"), d.pairs)
         assertEquals(setOf("1" to "A", "2" to "B"), d.items)
     }
+
+    @Test
+    fun `성분이 반복되거나 표기만 다르면 단일제로 본다`() {
+        assertEquals("A", DurCode.of("A", "Aceclofenac/Aceclofenac"))
+        assertEquals("A", DurCode.of("A", "Levofloxacin/Levofloxacin Hydrate"))
+        assertEquals("A", DurCode.of("A", null))
+        assertEquals("A+ezetimibe/simvastatin", DurCode.of("A", "Simvastatin/Ezetimibe/Ezetimibe/Simvastatin"))
+    }
+
+    @Test
+    fun `복합제의 금기를 같은 성분의 단일제에 옮기지 않는다`() {
+        val d = DurData(mapOf("1" to "Ezetimibe/Simvastatin", "2" to "Ketoconazole"))
+        d.addTaboo(mapOf("INGR_CODE" to "E", "INGR_KOR_NAME" to "에제티미브", "ITEM_SEQ" to "1", "MIXTURE_INGR_CODE" to "K", "MIXTURE_INGR_KOR_NAME" to "케토코나졸", "MIXTURE_ITEM_SEQ" to "2", "PROHBT_CONTENT" to "근증"))
+        val names = mapOf("1" to "바이토린정10/20", "2" to "니조랄정")
+        val index = DurIndex(d.pairs.map { (k, v) -> DurPair(k.first, k.second, v) }, d.ingredients.values.toList(), emptyList(), d.items.map { (seq, code) -> names.getValue(seq) to code })
+
+        assertEquals("근증", index.check(found("바이토린정", "케토코나졸"))!!.warnings.single().reason)
+        val single = index.check(found("에제티미브", "케토코나졸"))!!
+        assertTrue(single.warnings.isEmpty())
+        assertEquals(listOf("에제티미브"), single.unchecked)
+        assertTrue(index.check(found("이지트롤정", "케토코나졸"))!!.warnings.isEmpty())
+    }
+
+    @Test
+    fun `복합제와 그 안의 성분 이름은 겹친 약이 아니다`() {
+        val i = DurIndex(
+            listOf(DurPair("X", "Y", null)), emptyList(),
+            listOf(DurIngredient("E1", "로라타딘", "항히스타민제"), DurIngredient("E1+a/b", "로라타딘", "항히스타민제")),
+            listOf("복합로라정" to "E1+a/b"),
+        )
+        assertTrue(i.check(found("복합로라정", "로라타딘"))!!.warnings.isEmpty())
+    }
 }
