@@ -105,6 +105,15 @@ class HelpController(
         @Parameter(description = "요청 id") @PathVariable id: Long,
     ) = help.done(tokens.memberIdFrom(authorization), id)
 
+    @Operation(summary = "신고하기 (어르신·학생)", description = "연결된 어르신과 학생만 할 수 있습니다. 운영자가 확인합니다. 같은 도움을 다시 신고해도 한 번만 남습니다.")
+    @PostMapping("/requests/{id}/report")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun report(
+        @Parameter(hidden = true) @RequestHeader(AUTH) authorization: String,
+        @Parameter(description = "요청 id") @PathVariable id: Long,
+        @Valid @RequestBody req: HelpReportRequest,
+    ) = help.report(tokens.memberIdFrom(authorization), id, req)
+
     @Operation(summary = "내 봉사 활동 (학생)", description = "수락한 도움 전체. CONFIRMED인 것은 hours가 인정 시간이고 확인서를 출력할 수 있습니다.")
     @GetMapping("/activities")
     fun activities(@Parameter(hidden = true) @RequestHeader(AUTH) authorization: String) = help.activities(tokens.memberIdFrom(authorization))

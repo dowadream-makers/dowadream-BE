@@ -63,6 +63,8 @@ ADMIN_BOOTSTRAP_PASSWORD=여기에-긴-비밀번호
 | DELETE | `/api/admin/accounts/{id}` | 병원 계정 지우기 |
 | GET | `/api/admin/help/requests` · `/api/admin/help/students` | 생활 도움 요청 · 학생 봉사자 |
 | POST | `/api/admin/help/requests/{id}/assign` · `/confirm` · `/cancel` | 학생 연결 · 활동 확인(`{"hours": 2}`) · 취소 |
+| POST | `/api/admin/help/students/{id}/approve` · `/block` | 학생 봉사자 승인 · 막기 |
+| GET·POST | `/api/admin/help/reports` · `/api/admin/help/reports/{id}/handled` | 신고 목록 · 확인 마침 |
 | GET | `/api/admin/documents/stats` | 문서 쉽게 보기 사용 현황 |
 
 회원 본인용으로 `PUT /api/me/nickname`(내 닉네임 바꾸기)도 있습니다.

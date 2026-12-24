@@ -36,6 +36,8 @@ class Member(
     /** 학생만: 학교 이름, 학교 급(UNIV 대학교, HIGH 고등학교, MIDDLE 중학교) */
     var schoolName: String? = null,
     var schoolLevel: String? = null,
+    /** 학생만: 운영자 확인 상태 PENDING, APPROVED, BLOCKED (HelperStatus) */
+    var helperStatus: String? = null,
 )
 
 interface MemberRepository : JpaRepository<Member, Long> {

@@ -3,6 +3,7 @@ package kr.dowadream.document
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import kr.dowadream.drug.DrugCheck
+import kr.dowadream.drug.DrugInteractions
 import jakarta.validation.constraints.Size
 
 @Schema(description = "쉽게 풀어 쓸 문서 글자 (휴대폰이 사진에서 읽은 글자. 사진은 받지 않음)")
@@ -38,6 +39,8 @@ data class DocumentExplainResponse(
     val kindName: String? = null,
     @field:Schema(description = "points 앞에서부터 몇 개가 '꼭 먼저 알아 두실 것'인지. 0이면 나누지 않음", example = "3")
     val firstCount: Int = 0,
+    @field:Schema(description = "문서에 적힌 약끼리 식약처 DUR 자료(병용금기·효능군 중복)와 맞춰 본 결과. 약이 두 가지가 안 되면 null. AI가 아니라 규칙으로 확인", nullable = true)
+    val interactions: DrugInteractions? = null,
 )
 
 @Schema(description = "AI가 직접 읽을 문서 사진")

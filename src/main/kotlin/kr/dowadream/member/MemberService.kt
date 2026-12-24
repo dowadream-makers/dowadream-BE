@@ -54,6 +54,7 @@ class MemberService(
         member.role = null
         member.schoolName = null
         member.schoolLevel = null
+        member.helperStatus = null
         memberRepository.saveAndFlush(member)
         jdbc.update("UPDATE help_request SET status = 'CANCELED' WHERE requester_id = ? AND status IN ('OPEN', 'MATCHED')", memberId)
         jdbc.update("UPDATE help_request SET place = '(탈퇴한 회원)', memo = NULL, contact = NULL, lat = NULL, lng = NULL WHERE requester_id = ?", memberId)
