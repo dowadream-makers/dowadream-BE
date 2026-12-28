@@ -1,5 +1,6 @@
 package kr.dowadream.help
 
+import kr.dowadream.common.distanceMeters
 import kr.dowadream.member.Member
 import kr.dowadream.member.MemberRepository
 import kr.dowadream.member.MemberService
@@ -12,12 +13,7 @@ import java.math.BigDecimal
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * 생활 도움 요청 ↔ 학생 봉사 연결 (12/7 회의).
@@ -301,7 +297,7 @@ class HelpService(
             place = r.place,
             meetAt = r.meetAt,
             status = r.status,
-            distanceM = if (lat != null && lng != null && r.lat != null && r.lng != null) distanceMeters(lat, lng, r.lat!!, r.lng!!) else null,
+            distanceM = if (lat != null && lng != null && r.lat != null && r.lng != null) distanceMeters(lat, lng, r.lat!!, r.lng!!).roundToInt() else null,
             lat = if (seesPerson) r.lat else null,
             lng = if (seesPerson) r.lng else null,
             requesterName = if (seesPerson) members[r.requesterId]?.nickname else null,
@@ -342,14 +338,6 @@ class HelpService(
     private fun notFound() = ResponseStatusException(HttpStatus.NOT_FOUND, "요청을 찾지 못했어요.")
 
     private fun Member.toProfile() = HelpProfile(role, schoolName, schoolLevel, if (role == STUDENT) helperStatus ?: HelperStatus.PENDING.name else null)
-
-    private fun distanceMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Int {
-        val r = 6_371_000.0
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLng = Math.toRadians(lng2 - lng1)
-        val a = sin(dLat / 2).pow(2) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLng / 2).pow(2)
-        return (2 * r * asin(sqrt(a))).roundToInt()
-    }
 
     companion object {
         const val ELDER = "ELDER"

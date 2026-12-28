@@ -1,5 +1,6 @@
 package kr.dowadream.hospital
 
+import kr.dowadream.common.distanceMeters
 import kr.dowadream.publicdata.HospitalTypes
 import kr.dowadream.waiting.WaitingCalculator
 import kr.dowadream.waiting.WaitingStatus
@@ -10,12 +11,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.time.Instant
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 @Service
 @Transactional(readOnly = true)
@@ -77,7 +73,7 @@ class HospitalService(
             lng = h.lng,
             specialistTotal = h.specialistTotal,
             deptSpecialistCount = shown.mapNotNull { it.specialistCount }.takeIf { it.isNotEmpty() }?.sum(),
-            distanceM = if (lat != null && lng != null && h.lat != null && h.lng != null) distanceMeters(lat, lng, h.lat!!, h.lng!!) else null,
+            distanceM = if (lat != null && lng != null && h.lat != null && h.lng != null) distanceMeters(lat, lng, h.lat!!, h.lng!!).roundToInt() else null,
             waiting = WaitingCalculator.calculate(
                 adminWaiting = status?.adminWaiting,
                 adminUpdatedAt = status?.adminUpdatedAt,
@@ -106,14 +102,5 @@ class HospitalService(
         shown.isEmpty() -> h.typeName
         deptCode == HospitalTypes.DENTAL && shown.first().deptCode in HospitalTypes.DENTAL_DEPT_CODES && shown.first().deptCode != deptCode -> "치과"
         else -> shown.first().deptName
-    }
-
-    /** 두 좌표 사이 직선거리(미터, 하버사인 공식) */
-    private fun distanceMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Int {
-        val r = 6_371_000.0
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLng = Math.toRadians(lng2 - lng1)
-        val a = sin(dLat / 2).pow(2) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLng / 2).pow(2)
-        return (2 * r * asin(sqrt(a))).roundToInt()
     }
 }
