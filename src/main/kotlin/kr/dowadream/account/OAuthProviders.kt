@@ -1,4 +1,4 @@
-package kr.dowadream.auth
+package kr.dowadream.account
 
 import kr.dowadream.member.AuthProvider
 import tools.jackson.databind.JsonNode

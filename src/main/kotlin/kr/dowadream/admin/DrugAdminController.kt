@@ -1,4 +1,4 @@
-package kr.dowadream.drug
+package kr.dowadream.admin
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -7,18 +7,21 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
-import kr.dowadream.admin.AdminAuth
+import jakarta.validation.Valid
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Size
 import kr.dowadream.common.ErrorResponse
 import kr.dowadream.config.OpenApiConfig
+import kr.dowadream.drug.DrugCatalog
+import kr.dowadream.drug.DrugCheck
+import kr.dowadream.drug.DrugSyncJob
+import kr.dowadream.drug.DurSyncJob
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import jakarta.validation.Valid
-import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.Size
 import java.time.Instant
 
 @Schema(description = "약 이름을 확인해 볼 글")

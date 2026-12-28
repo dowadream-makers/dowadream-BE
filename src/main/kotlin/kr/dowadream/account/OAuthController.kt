@@ -1,4 +1,4 @@
-package kr.dowadream.auth
+package kr.dowadream.account
 
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.servlet.http.HttpServletResponse
+import kr.dowadream.auth.MemberTokens
 import kr.dowadream.common.ErrorResponse
 import kr.dowadream.member.MemberService
 import org.slf4j.LoggerFactory
