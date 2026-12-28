@@ -2,10 +2,10 @@ package kr.dowadream.publicdata
 
 import kr.dowadream.hospital.Hospital
 import kr.dowadream.hospital.HospitalRepository
+import kr.dowadream.hospital.HospitalTypes
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import tools.jackson.databind.ObjectMapper
 import java.sql.Timestamp
 import java.time.Instant
 
@@ -19,7 +19,6 @@ data class DepartmentItem(val code: String, val name: String, val specialists: I
 class HospitalSyncStore(
     private val hospitalRepository: HospitalRepository,
     private val jdbc: JdbcTemplate,
-    private val objectMapper: ObjectMapper,
 ) {
     /**
      * ① 심평원 목록을 ykiho 기준으로 넣거나 고친다.
@@ -102,27 +101,5 @@ class HospitalSyncStore(
                 hospitalId, day, time.first, time.second,
             )
         }
-    }
-
-    @Transactional(readOnly = true)
-    fun lastSuccessAt(source: String): Instant? =
-        jdbc.query("SELECT max(finished_at) FROM sync_run WHERE source = ? AND error IS NULL", { rs, _ -> rs.getTimestamp(1)?.toInstant() }, source).firstOrNull()
-
-    fun recordRun(
-        source: String,
-        startedAt: Instant,
-        inserted: Int? = null,
-        updated: Int? = null,
-        deactivated: Int? = null,
-        failed: Int? = null,
-        unmatched: List<String>? = null,
-        error: String? = null,
-    ) {
-        jdbc.update(
-            """INSERT INTO sync_run (source, started_at, finished_at, inserted, updated, deactivated, failed, unmatched, error)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)""",
-            source, Timestamp.from(startedAt), Timestamp.from(Instant.now()),
-            inserted, updated, deactivated, failed, unmatched?.let { objectMapper.writeValueAsString(it) }, error,
-        )
     }
 }

@@ -1,7 +1,6 @@
 package kr.dowadream.hospital
 
 import kr.dowadream.common.distanceMeters
-import kr.dowadream.publicdata.HospitalTypes
 import kr.dowadream.waiting.WaitingCalculator
 import kr.dowadream.waiting.WaitingStatus
 import kr.dowadream.waiting.WaitingStatusRepository

@@ -1,6 +1,6 @@
 package kr.dowadream.drug
 
-import kr.dowadream.publicdata.HospitalSyncStore
+import kr.dowadream.common.SyncRuns
 import kr.dowadream.publicdata.PublicDataClient
 import kr.dowadream.publicdata.PublicDataException
 import org.slf4j.LoggerFactory
@@ -25,7 +25,7 @@ class DurSyncJob(
     private val client: PublicDataClient,
     private val jdbc: JdbcTemplate,
     private val tx: TransactionTemplate,
-    private val runs: HospitalSyncStore,
+    private val runs: SyncRuns,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val running = AtomicBoolean(false)

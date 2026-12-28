@@ -1,4 +1,4 @@
-package kr.dowadream.publicdata
+package kr.dowadream.hospital
 
 /** 심평원 종별코드(clCd) → 앱 분류 (docs/backend-roadmap.md 1-2) */
 object HospitalTypes {

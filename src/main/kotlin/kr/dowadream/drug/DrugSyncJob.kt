@@ -1,6 +1,6 @@
 package kr.dowadream.drug
 
-import kr.dowadream.publicdata.HospitalSyncStore
+import kr.dowadream.common.SyncRuns
 import kr.dowadream.publicdata.PublicDataClient
 import kr.dowadream.publicdata.PublicDataException
 import org.slf4j.LoggerFactory
@@ -27,7 +27,7 @@ class DrugSyncJob(
     private val jdbc: JdbcTemplate,
     private val tx: TransactionTemplate,
     private val catalog: DrugCatalog,
-    private val runs: HospitalSyncStore,
+    private val runs: SyncRuns,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val running = AtomicBoolean(false)
@@ -97,12 +97,9 @@ class DrugSyncJob(
         }
     }
 
-    fun lastSuccessAt(): Instant? =
-        jdbc.query("SELECT max(finished_at) FROM sync_run WHERE source = ? AND error IS NULL", { rs, _ -> rs.getTimestamp(1)?.toInstant() }, SOURCE)
-            .firstOrNull()
+    fun lastSuccessAt(): Instant? = runs.lastSuccessAt(SOURCE)
 
-    fun lastError(): String? =
-        jdbc.query("SELECT error FROM sync_run WHERE source = ? ORDER BY id DESC LIMIT 1", { rs, _ -> rs.getString(1) }, SOURCE).firstOrNull()
+    fun lastError(): String? = runs.lastError(SOURCE)
 
     data class Row(val itemSeq: String, val name: String, val company: String?, val kind: String?, val ingredients: String?, val cancelled: Boolean)
 
