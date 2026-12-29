@@ -12,7 +12,6 @@ import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Duration
-import java.time.Instant
 import kotlin.math.roundToInt
 
 /**
@@ -66,7 +65,7 @@ class HelpService(
         if (meetAt.isBefore(now) || meetAt.isAfter(now.plus(MAX_AHEAD))) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "만날 시각은 지금부터 30일 안으로 골라 주세요.")
         }
-        val openCount = repo.findByRequesterIdOrderByMeetAtDesc(memberId).count { it.status == HelpStatus.OPEN.name || it.status == HelpStatus.MATCHED.name }
+        val openCount = repo.findByRequesterIdOrderByMeetAtDesc(memberId).count { it.isActive() }
         if (openCount >= MAX_ACTIVE_PER_ELDER) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "진행 중인 요청이 ${MAX_ACTIVE_PER_ELDER}개예요. 끝나거나 취소한 뒤에 새로 요청해 주세요.")
         }
@@ -92,7 +91,7 @@ class HelpService(
         val list = repo.findByRequesterIdOrderByMeetAtDesc(memberId)
         val now = clock.instant()
         // 진행 중인 요청을 먼저(가까운 날부터), 끝나거나 취소된 요청은 뒤에(최근 것부터)
-        val (active, ended) = list.partition { it.status == HelpStatus.OPEN.name || it.status == HelpStatus.MATCHED.name }
+        val (active, ended) = list.partition { it.isActive() }
         val (coming, past) = active.partition { it.meetAt >= now }
         return views(coming.sortedBy { it.meetAt } + past + ended, Viewer.OWNER)
     }
@@ -101,7 +100,7 @@ class HelpService(
     fun cancelByRequester(memberId: Long, id: Long): HelpRequestResponse {
         val r = find(id)
         if (r.requesterId != memberId) throw notFound()
-        if (r.status !in listOf(HelpStatus.OPEN.name, HelpStatus.MATCHED.name)) {
+        if (!r.isActive()) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "이미 끝난 요청은 취소할 수 없어요.")
         }
         r.status = HelpStatus.CANCELED.name
@@ -142,9 +141,7 @@ class HelpService(
     fun giveUp(memberId: Long, id: Long): HelpRequestResponse {
         val r = helperRequest(memberId, id)
         if (r.status != HelpStatus.MATCHED.name) throw ResponseStatusException(HttpStatus.CONFLICT, "연결된 상태에서만 취소할 수 있어요.")
-        r.status = HelpStatus.OPEN.name
-        r.helperId = null
-        r.matchedAt = null
+        r.reopen()
         return view(r, Viewer.STRANGER)
     }
 
@@ -187,7 +184,7 @@ class HelpService(
     @Transactional
     fun adminAssign(id: Long, helperId: Long): HelpRequestResponse {
         val r = find(id)
-        if (r.status !in listOf(HelpStatus.OPEN.name, HelpStatus.MATCHED.name)) throw ResponseStatusException(HttpStatus.CONFLICT, "끝났거나 취소된 요청이에요.")
+        if (!r.isActive()) throw ResponseStatusException(HttpStatus.CONFLICT, "끝났거나 취소된 요청이에요.")
         val helper = memberRepository.findByIdOrNull(helperId)?.takeIf { it.deletedAt == null && it.role == STUDENT && it.helperStatus == HelperStatus.APPROVED.name }
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "승인된 학생 봉사자만 연결할 수 있어요.")
         r.status = HelpStatus.MATCHED.name
@@ -245,11 +242,7 @@ class HelpService(
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "학생 봉사자를 찾지 못했어요.")
         m.helperStatus = status.name
         if (status == HelperStatus.BLOCKED) {
-            repo.findByHelperIdOrderByMeetAtDesc(memberId).filter { it.status == HelpStatus.MATCHED.name }.forEach {
-                it.status = HelpStatus.OPEN.name
-                it.helperId = null
-                it.matchedAt = null
-            }
+            repo.findByHelperIdOrderByMeetAtDesc(memberId).filter { it.status == HelpStatus.MATCHED.name }.forEach { it.reopen() }
         }
     }
 
