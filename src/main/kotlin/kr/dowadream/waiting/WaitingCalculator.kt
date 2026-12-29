@@ -69,6 +69,14 @@ object WaitingCalculator {
         return WaitingInfo(people, estimateMinutes(people, avgConsultMin, doctorCount), levelOf(people), source, updatedAt)
     }
 
+    /** DB에 저장된 '지금' 상태로 계산. 상태가 아직 없으면(null) "정보 없음" */
+    fun calculate(status: WaitingStatus?, avgConsultMin: Double, doctorCount: Int?, now: Instant): WaitingInfo? = status?.let {
+        calculate(
+            it.adminWaiting, it.adminUpdatedAt, it.sensorWaiting, it.sensorUpdatedAt, avgConsultMin, doctorCount, now,
+            it.overrideMinutes, it.overrideUntil, it.overrideSetAt,
+        )
+    }
+
     /** 인원 없이 분만 있을 때의 혼잡 단계: 10분까지 여유, 25분까지 보통, 45분까지 혼잡, 그 위 포화 */
     fun levelOfMinutes(minutes: Int): CrowdLevel = when {
         minutes <= 10 -> CrowdLevel.RELAXED

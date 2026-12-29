@@ -15,6 +15,7 @@ import jakarta.validation.constraints.Size
 import kr.dowadream.common.ErrorResponse
 import kr.dowadream.config.OpenApiConfig
 import kr.dowadream.hospital.HospitalRepository
+import kr.dowadream.hospital.getOrNotFound
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -85,8 +86,7 @@ class AdminAccountService(
         if (adminUserRepository.findByLoginId(loginId) != null) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "이미 있는 아이디예요.")
         }
-        val hospital = hospitalRepository.findByIdOrNull(req.hospitalId!!)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "병원을 찾지 못했어요.")
+        val hospital = hospitalRepository.getOrNotFound(req.hospitalId!!)
         return adminUserRepository.save(AdminUser(hospitalId = hospital.id, loginId = loginId, passwordHash = adminAuth.encode(req.password))).toResponse()
     }
 

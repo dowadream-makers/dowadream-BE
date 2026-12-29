@@ -1,4 +1,4 @@
-package kr.dowadream.admin
+package kr.dowadream.device
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

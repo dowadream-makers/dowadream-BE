@@ -2,6 +2,9 @@ package kr.dowadream.hospital
 
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.findByIdOrNull
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 
 interface HospitalRepository : JpaRepository<Hospital, Long> {
     @Query(
@@ -29,3 +32,7 @@ interface DepartmentRow {
     val deptName: String
     val specialistCount: Int?
 }
+
+/** 병원을 찾고, 없으면 404 */
+fun HospitalRepository.getOrNotFound(id: Long): Hospital =
+    findByIdOrNull(id) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "병원을 찾지 못했어요.")

@@ -73,18 +73,7 @@ class HospitalService(
             specialistTotal = h.specialistTotal,
             deptSpecialistCount = shown.mapNotNull { it.specialistCount }.takeIf { it.isNotEmpty() }?.sum(),
             distanceM = if (lat != null && lng != null && h.lat != null && h.lng != null) distanceMeters(lat, lng, h.lat!!, h.lng!!).roundToInt() else null,
-            waiting = WaitingCalculator.calculate(
-                adminWaiting = status?.adminWaiting,
-                adminUpdatedAt = status?.adminUpdatedAt,
-                sensorWaiting = status?.sensorWaiting,
-                sensorUpdatedAt = status?.sensorUpdatedAt,
-                avgConsultMin = h.avgConsultMin,
-                doctorCount = h.doctorTotal,
-                now = now,
-                overrideMinutes = status?.overrideMinutes,
-                overrideUntil = status?.overrideUntil,
-                overrideSetAt = status?.overrideSetAt,
-            ),
+            waiting = WaitingCalculator.calculate(status, h.avgConsultMin, h.doctorTotal, now),
             demo = h.isDemo,
         )
     }

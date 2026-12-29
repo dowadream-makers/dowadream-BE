@@ -17,11 +17,12 @@ import jakarta.validation.constraints.Size
 import kr.dowadream.common.ErrorResponse
 import kr.dowadream.config.OpenApiConfig
 import kr.dowadream.device.Device
+import kr.dowadream.device.DeviceKeys
 import kr.dowadream.device.DeviceMode
 import kr.dowadream.device.DeviceReportRepository
 import kr.dowadream.device.DeviceRepository
 import kr.dowadream.hospital.HospitalRepository
-import kr.dowadream.waiting.WaitingCalculator
+import kr.dowadream.hospital.getOrNotFound
 import kr.dowadream.waiting.WaitingStatus
 import kr.dowadream.waiting.WaitingStatusRepository
 import org.springframework.data.repository.findByIdOrNull
@@ -39,8 +40,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
-import java.security.MessageDigest
-import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -142,23 +141,6 @@ data class DeviceKeyResponse(val key: String)
 @Schema(description = "장치 계산 방식 바꾸기 (전체 관리자만)")
 data class DeviceModeRequest(val mode: DeviceMode)
 
-/** 장치 ID·키 만들기 (키 원문은 저장하지 않고 SHA-256만) */
-object DeviceKeys {
-    private const val CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
-    private val random = SecureRandom()
-
-    fun newKey(): String = (1..32).map { CHARS[random.nextInt(CHARS.length)] }.joinToString("")
-
-    fun nextId(hospitalId: Long, existing: List<String>): String {
-        val prefix = "h$hospitalId-"
-        val max = existing.filter { it.startsWith(prefix) }.mapNotNull { it.removePrefix(prefix).toIntOrNull() }.maxOrNull() ?: 0
-        return "$prefix${max + 1}"
-    }
-
-    fun hash(key: String): String =
-        MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
-}
-
 @Service
 class HospitalPageService(
     private val adminService: AdminService,
@@ -169,7 +151,7 @@ class HospitalPageService(
 ) {
     @Transactional(readOnly = true)
     fun page(hospitalId: Long, isSuper: Boolean): HospitalPageResponse {
-        val h = hospitalRepository.findByIdOrNull(hospitalId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "병원을 찾지 못했어요.")
+        val h = hospitalRepository.getOrNotFound(hospitalId)
         val s = waitingStatusRepository.findByIdOrNull(hospitalId)
         val now = Instant.now()
         val alive = s?.overrideUntil?.isAfter(now) == true
@@ -201,13 +183,13 @@ class HospitalPageService(
 
     @Transactional
     fun setWaitingFactor(hospitalId: Long, factor: Double) {
-        val h = hospitalRepository.findByIdOrNull(hospitalId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "병원을 찾지 못했어요.")
+        val h = hospitalRepository.getOrNotFound(hospitalId)
         h.waitingFactor = Math.round(factor * 100) / 100.0
     }
 
     @Transactional
     fun createDevice(hospitalId: Long, roomName: String): DeviceCreatedResponse {
-        hospitalRepository.findByIdOrNull(hospitalId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "병원을 찾지 못했어요.")
+        hospitalRepository.getOrNotFound(hospitalId)
         val key = DeviceKeys.newKey()
         val id = DeviceKeys.nextId(hospitalId, deviceRepository.findByHospitalIdOrderById(hospitalId).map { it.id })
         val device = deviceRepository.save(Device(id = id, hospitalId = hospitalId, roomName = roomName.trim(), keyHash = DeviceKeys.hash(key)))
@@ -249,7 +231,7 @@ class HospitalPageService(
         id = d.id,
         roomName = d.roomName,
         mode = d.mode,
-        online = d.lastSeenAt?.let { Duration.between(it, now) <= WaitingCalculator.SENSOR_FRESH } ?: false,
+        online = d.isOnline(now),
         lastSeenAt = d.lastSeenAt,
         lastWaiting = deviceReportRepository.findTop10ByDeviceIdOrderByIdDesc(d.id).firstOrNull()?.peopleNow,
         fwVersion = d.fwVersion,
