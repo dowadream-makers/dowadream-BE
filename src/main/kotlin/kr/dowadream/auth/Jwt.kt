@@ -10,7 +10,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * HS256 JWT 만들기·검사. 라이브러리 없이 필요한 만큼만 (sub, typ, iat, exp).
- * 운영자 로그인도 typ만 바꿔 같이 쓸 예정.
+ * 회원(MemberTokens)과 운영자(admin/AdminAuth)가 typ만 바꿔 같이 쓴다.
  */
 class Jwt(secret: String, private val objectMapper: ObjectMapper) {
     private val key = SecretKeySpec(secret.toByteArray(), "HmacSHA256")

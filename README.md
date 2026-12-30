@@ -31,21 +31,27 @@ docker compose up -d     # 로컬 PostgreSQL (DB/계정/비밀번호 모두 dowa
 
 ```
 src/main/kotlin/kr/dowadream/
-├ common/     공통 오류 응답(ErrorResponse, GlobalExceptionHandler)
-├ auth/       구글·카카오·네이버 로그인, 회원 토큰(JWT)
-├ account/    아이디·비밀번호 가입·로그인, 이메일 인증번호로 아이디·비밀번호 찾기
-├ member/     회원 (GET/DELETE /api/me)
-├ publicdata/ 노원구 병원 공공데이터 하루 1번 동기화
-├ hospital/   병원 목록·상세 API
-├ symptom/    증상 칩 → 진료과 안내 API
+├ common/     함께 쓰는 것: 오류 응답, 요청 크기 제한, 거리 계산, 공공데이터 받은 기록(SyncRuns)
+├ config/     CORS, API 문서(Swagger), 로그인 요청 횟수 제한
 ├ waiting/    WaitingCalculator(대기시간 계산, 순수 함수), WaitingStatus(병원별 현재 대기)
-├ device/     장치 보고 수신 API
-└ config/     CORS
+├ hospital/   병원 목록·상세 API, 종별·진료과 코드(HospitalTypes)
+├ publicdata/ 노원구 병원 공공데이터 하루 1번 동기화
+├ symptom/    증상 칩 → 진료과 안내 API
+├ device/     장치 보고 수신 API, 장치 키(DeviceKeys)
+├ auth/       토큰 만들기·검사(Jwt), 회원 토큰(MemberTokens)
+├ member/     회원 (GET/DELETE /api/me)
+├ account/    가입·로그인: 아이디·비밀번호, 구글·카카오·네이버, 이메일 인증번호로 찾기
+├ help/       생활 도움 요청 ↔ 학생 봉사 연결
+├ drug/       식약처 약 목록·함께 먹으면 안 되는 약(DUR) 동기화와 약 이름 확인
+├ document/   문서 쉽게 보기 (로컬 AI)
+└ admin/      운영자·병원 계정 페이지 API. 다른 기능을 부르기만 하고, 다른 기능은 admin을 부르지 않음
 src/main/resources/
 ├ application.yml
-└ db/migration/   V1 표, V2 월계동 임시 병원, V3 증상 칩, V4 시연용 가상 병원, V5 공공데이터 동기화, V6 회원
+└ db/migration/   Flyway 표·자료 변경 (V1부터 차례로, 이미 올린 파일은 고치지 않음)
 docs/              API 공통 규약, API 명세, 프론트 연동 가이드, 소셜 로그인, 고도화 계획
 ```
+
+기능 패키지끼리는 한 방향으로만 부릅니다. 서로 돌아가며 부르게 되면 `PackageDependencyTest`가 실패합니다.
 
 ## API
 
@@ -58,6 +64,9 @@ docs/              API 공통 규약, API 명세, 프론트 연동 가이드, �
 | `GET /api/auth/providers`, `/api/auth/{회사}/start` | 소셜 로그인 ([docs/social-login.md](docs/social-login.md)) |
 | `POST /api/auth/signup`, `/login`, `/find-id`, `/password-reset` 등 | 아이디·비밀번호 가입·로그인과 찾기 ([docs/account-login.md](docs/account-login.md)) |
 | `GET /api/me`, `DELETE /api/me` | 내 정보, 탈퇴 (회원 토큰) |
+| `/api/help/**` | 생활 도움 신청·수락·마침 (회원 토큰, [docs/help.md](docs/help.md)) |
+| `/api/documents/**` | 문서 쉽게 풀기 ([docs/document-ai.md](docs/document-ai.md)) |
+| `/api/admin/**` | 운영자·병원 계정 페이지 (운영자 토큰, [docs/admin.md](docs/admin.md)) |
 
 `waiting`이 `null`이면 "정보 없음"입니다. 자세한 요청·응답과 예정 API는 [docs/api-spec.md](docs/api-spec.md).
 
@@ -66,6 +75,7 @@ docs/              API 공통 규약, API 명세, 프론트 연동 가이드, �
 1. 관리자 입력이 30분 이내면 그 값
 2. 아니면 센서 보고가 3분 이내면 `round(최근 3분 평균 인원 × 보정계수 0.8)`
 3. 둘 다 없으면 정보 없음
+4. 병원이 예상 시간을 잠깐 직접 정했으면(30·60·120분 동안) 분은 그 값을 보여 줌
 - 예상 분 = `ceil(대기 인원 × 평균 진료시간 ÷ max(의사 수, 1) ÷ 5) × 5`
 - 혼잡 단계: 여유 0–2 / 보통 3–5 / 혼잡 6–9 / 포화 10+
 
@@ -94,5 +104,4 @@ curl -X POST localhost:8080/api/devices/door-01/reports \
 ## 아직 없는 것 (계획서 순서)
 
 - 진료시간 밖이면 "진료 시간이 아니에요"
-- 관리자 로그인과 대기 인원 입력 (`/api/admin/**`, Spring Security)
 - 시연용 레이더 점 화면 (`/frames`, `/live` SSE)

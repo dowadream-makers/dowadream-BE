@@ -25,7 +25,7 @@ import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody
 import tools.jackson.databind.ObjectMapper
 
-@Tag(name = "문서 쉽게 보기", description = "휴대폰이 사진에서 읽은 문서 글자를 맥미니의 로컬 AI 모델이 쉬운 말로 풀어 씀. 사진은 받지 않고, 글자도 저장하지 않음")
+@Tag(name = "문서 쉽게 보기", description = "문서 글자나 사진을 맥미니의 로컬 AI 모델이 쉬운 말로 풀어 씀. 사진도 글자도 저장하지 않음")
 @RestController
 @RequestMapping("/api/documents")
 class DocumentController(
