@@ -50,7 +50,17 @@ class HelpRequest(
     var hours: BigDecimal? = null,
     var adminNote: String? = null,
     var createdAt: Instant = Instant.now(),
-)
+) {
+    /** 아직 끝나지 않은 요청: 학생을 기다리거나 학생이 연결됨 */
+    fun isActive(): Boolean = status == HelpStatus.OPEN.name || status == HelpStatus.MATCHED.name
+
+    /** 연결된 학생을 떼고 다시 다른 학생을 기다림 */
+    fun reopen() {
+        status = HelpStatus.OPEN.name
+        helperId = null
+        matchedAt = null
+    }
+}
 
 @Entity
 @Table(name = "help_report")

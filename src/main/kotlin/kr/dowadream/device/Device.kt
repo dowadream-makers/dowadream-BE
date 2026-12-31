@@ -8,9 +8,11 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import kr.dowadream.waiting.WaitingCalculator
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
+import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -29,7 +31,10 @@ class Device(
     /** 대기 인원 계산 방식. 펌웨어를 다시 올리지 않고 서버에서 바꾼다 */
     @Enumerated(EnumType.STRING)
     var mode: DeviceMode = DeviceMode.NORMAL,
-)
+) {
+    /** 켜짐 = 마지막 보고가 3분 이내 */
+    fun isOnline(now: Instant): Boolean = lastSeenAt?.let { Duration.between(it, now) <= WaitingCalculator.SENSOR_FRESH } ?: false
+}
 
 enum class DeviceMode {
     /** 최근 3분 평균 대기 인원 × 병원 보정계수 */

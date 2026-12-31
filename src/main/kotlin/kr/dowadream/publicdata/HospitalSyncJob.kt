@@ -1,5 +1,6 @@
 package kr.dowadream.publicdata
 
+import kr.dowadream.common.SyncRuns
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.context.event.ApplicationReadyEvent
@@ -22,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class HospitalSyncJob(
     private val client: PublicDataClient,
     private val store: HospitalSyncStore,
+    private val runs: SyncRuns,
     @Value("\${app.public-data.region.sido-name:서울특별시}") private val sidoName: String,
     @Value("\${app.public-data.region.sggu-name:노원구}") private val sgguName: String,
     @Value("\${app.public-data.region.sido-cd:110000}") private val sidoCd: String,
@@ -63,7 +65,7 @@ class HospitalSyncJob(
 
     private fun todayStart(): Instant = LocalDate.now(zone).atStartOfDay(zone).toInstant()
 
-    private fun doneToday(source: String): Boolean = store.lastSuccessAt(source)?.let { !it.isBefore(todayStart()) } ?: false
+    private fun doneToday(source: String): Boolean = runs.lastSuccessAt(source)?.let { !it.isBefore(todayStart()) } ?: false
 
     private fun syncBasis(): Boolean {
         val started = Instant.now()
@@ -76,12 +78,12 @@ class HospitalSyncJob(
                 throw PublicDataException("$sgguName 병원 목록이 온전하지 않아 기존 목록을 둡니다 (${items.size}/${page.totalCount}건)")
             }
             val r = store.upsertBasis(items, sgguCd, Instant.now())
-            store.recordRun("HIRA_BASIS", started, r.inserted, r.updated, r.deactivated, 0)
+            runs.recordRun("HIRA_BASIS", started, r.inserted, r.updated, r.deactivated, 0)
             log.info("심평원 병원정보 {}({}): {}건, 추가 {} 변경 {} 비활성 {}", sgguName, sgguCd, items.size, r.inserted, r.updated, r.deactivated)
             true
         } catch (e: Exception) {
             log.error("심평원 병원정보 동기화 실패", e)
-            store.recordRun("HIRA_BASIS", started, error = e.message)
+            runs.recordRun("HIRA_BASIS", started, error = e.message)
             false
         }
     }
@@ -110,7 +112,7 @@ class HospitalSyncJob(
                 log.warn("진료과목 동기화 실패 {}: {}", h.name, e.message)
             }
         }
-        store.recordRun("HIRA_DETAIL", started, updated = done, failed = failed)
+        runs.recordRun("HIRA_DETAIL", started, updated = done, failed = failed)
         log.info("심평원 진료과목: 성공 {} 실패 {}", done, failed)
     }
 
@@ -126,11 +128,11 @@ class HospitalSyncJob(
                 store.replaceHours(hospitalId, items[index]["hpid"], parseHours(items[index]))
             }
             val unmatchedNames = unmatched.map { items[it]["dutyName"].orEmpty() }
-            store.recordRun("NMC", started, updated = matched.size, failed = unmatched.size, unmatched = unmatchedNames)
+            runs.recordRun("NMC", started, updated = matched.size, failed = unmatched.size, unmatched = unmatchedNames)
             log.info("국립중앙의료원 진료시간: {}건 중 짝 {} / 못 찾음 {}", items.size, matched.size, unmatched.size)
         } catch (e: Exception) {
             log.error("국립중앙의료원 진료시간 동기화 실패", e)
-            store.recordRun("NMC", started, error = e.message)
+            runs.recordRun("NMC", started, error = e.message)
         }
     }
 

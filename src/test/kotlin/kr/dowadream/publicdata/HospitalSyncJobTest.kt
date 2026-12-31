@@ -1,5 +1,6 @@
 package kr.dowadream.publicdata
 
+import kr.dowadream.common.SyncRuns
 import org.mockito.Mockito.mock
 import java.time.Duration
 import java.time.Instant
@@ -31,9 +32,14 @@ class HospitalSyncJobTest {
         }
         val store = mock(HospitalSyncStore::class.java) { call ->
             when (call.method.name) {
-                "lastSuccessAt" -> if (call.getArgument<String>(0) == "NMC") hoursAt else basisAt
                 "upsertBasis" -> BasisResult(0, 0, 0)
                 "needingDepartments", "matchCandidates" -> emptyList<Any>()
+                else -> null
+            }
+        }
+        val runs = mock(SyncRuns::class.java) { call ->
+            when (call.method.name) {
+                "lastSuccessAt" -> if (call.getArgument<String>(0) == "NMC") hoursAt else basisAt
                 "recordRun" -> {
                     recorded += call.getArgument<String>(0) to (call.arguments.last() == null)
                     null
@@ -41,7 +47,7 @@ class HospitalSyncJobTest {
                 else -> null
             }
         }
-        HospitalSyncJob(client, store, "서울특별시", "노원구", "110000", "110022", false, ZoneId.of("Asia/Seoul")).run()
+        HospitalSyncJob(client, store, runs, "서울특별시", "노원구", "110000", "110022", false, ZoneId.of("Asia/Seoul")).run()
     }
 
     @Test

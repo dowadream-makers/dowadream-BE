@@ -1,6 +1,7 @@
 package kr.dowadream.publicdata
 
 import com.sun.net.httpserver.HttpServer
+import kr.dowadream.hospital.HospitalTypes
 import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals

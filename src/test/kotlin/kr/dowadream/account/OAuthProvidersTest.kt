@@ -1,4 +1,4 @@
-package kr.dowadream.auth
+package kr.dowadream.account
 
 import tools.jackson.databind.json.JsonMapper
 import kotlin.test.Test

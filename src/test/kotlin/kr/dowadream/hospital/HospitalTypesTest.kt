@@ -1,4 +1,4 @@
-package kr.dowadream.publicdata
+package kr.dowadream.hospital
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue

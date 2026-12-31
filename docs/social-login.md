@@ -63,6 +63,6 @@
 5. "테스트" 상태에서는 테스트 사용자로 넣은 구글 계정만 로그인됩니다. 시연 전에 "프로덕션으로 게시"합니다(기본 범위만 쓰면 심사 없이 됨).
 
 ## 코드 위치
-- `auth/OAuthController.kt` (start, callback, providers), `auth/OAuthProviders.kt` (회사별 주소·응답 읽기), `auth/Jwt.kt`, `auth/MemberTokens.kt`
+- `account/OAuthController.kt` (start, callback, providers), `account/OAuthProviders.kt` (회사별 주소·응답 읽기), `auth/Jwt.kt`, `auth/MemberTokens.kt`
 - `member/` (회원 표, `GET /api/me`, `DELETE /api/me`), `db/migration/V6__member.sql`
 - 프론트: `src/pages/LoginPage.tsx`, `src/pages/LoginCallbackPage.tsx`, `src/api/auth.ts`, `src/lib/storage.ts`(`useLogin`)

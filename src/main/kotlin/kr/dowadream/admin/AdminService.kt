@@ -1,6 +1,8 @@
 package kr.dowadream.admin
 
+import kr.dowadream.hospital.Hospital
 import kr.dowadream.hospital.HospitalRepository
+import kr.dowadream.hospital.getOrNotFound
 import kr.dowadream.member.Member
 import kr.dowadream.member.MemberRepository
 import kr.dowadream.member.MemberService
@@ -63,40 +65,36 @@ class AdminService(
         if (!q.isNullOrBlank()) hospitals = hospitals.filter { it.name.contains(q.trim()) }
         val statuses = waitingStatusRepository.findAllById(hospitals.mapNotNull { it.id }).associateBy { it.hospitalId }
         val now = Instant.now()
-        return hospitals.sortedBy { it.name }.map { toHospitalResponse(it.id!!, statuses[it.id], now) }
+        return hospitals.sortedBy { it.name }.map { toHospitalResponse(it, statuses[it.id], now) }
     }
 
     /** 접수 직원이 센 대기 인원 저장. null이면 지움 (이후 센서 값이나 '정보 없음') */
     @Transactional
     fun setWaiting(hospitalId: Long, people: Int?): AdminHospitalResponse {
-        hospital(hospitalId)
+        val h = hospitalRepository.getOrNotFound(hospitalId)
         val now = Instant.now()
         val status = waitingStatusRepository.findByIdOrNull(hospitalId) ?: WaitingStatus(hospitalId = hospitalId)
         status.adminWaiting = people
         status.adminUpdatedAt = if (people == null) null else now
         waitingStatusRepository.save(status)
-        return toHospitalResponse(hospitalId, status, now)
+        return toHospitalResponse(h, status, now)
     }
 
     @Transactional
     fun setAvgConsultMin(hospitalId: Long, minutes: Double, basis: ConsultBasis? = null): AdminHospitalResponse {
-        val h = hospital(hospitalId)
+        val h = hospitalRepository.getOrNotFound(hospitalId)
         h.avgConsultMin = minutes
         h.consultBasisMethod = (basis?.method ?: ConsultMethod.MANUAL).name
         h.consultBasisCount = basis?.count
         h.consultBasisFrom = basis?.from
         h.consultBasisTo = basis?.to
         h.consultUpdatedAt = Instant.now()
-        return toHospitalResponse(hospitalId, waitingStatusRepository.findByIdOrNull(hospitalId), Instant.now())
+        return toHospitalResponse(h, waitingStatusRepository.findByIdOrNull(hospitalId), Instant.now())
     }
 
-    private fun hospital(id: Long) = hospitalRepository.findByIdOrNull(id)
-        ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "병원을 찾지 못했어요.")
-
-    private fun toHospitalResponse(id: Long, s: WaitingStatus?, now: Instant): AdminHospitalResponse {
-        val h = hospital(id)
-        return AdminHospitalResponse(
-            id = id,
+    private fun toHospitalResponse(h: Hospital, s: WaitingStatus?, now: Instant) =
+        AdminHospitalResponse(
+            id = h.id!!,
             name = h.name,
             typeName = h.typeName,
             address = h.address,
@@ -106,12 +104,8 @@ class AdminService(
             adminUpdatedAt = s?.adminUpdatedAt,
             sensorWaiting = s?.sensorWaiting,
             sensorUpdatedAt = s?.sensorUpdatedAt,
-            waiting = WaitingCalculator.calculate(
-                s?.adminWaiting, s?.adminUpdatedAt, s?.sensorWaiting, s?.sensorUpdatedAt, h.avgConsultMin, h.doctorTotal, now,
-                s?.overrideMinutes, s?.overrideUntil, s?.overrideSetAt,
-            ),
+            waiting = WaitingCalculator.calculate(s, h.avgConsultMin, h.doctorTotal, now),
         )
-    }
 
     private fun Member.toAdminResponse() =
         AdminMemberResponse(id!!, nickname, authProvider, loginId, email, createdAt, lastSeenAt, deletedAt)

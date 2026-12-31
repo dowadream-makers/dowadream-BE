@@ -25,7 +25,7 @@ class DeviceService(
     @Transactional
     fun saveReport(deviceId: String, deviceKey: String, req: DeviceReportRequest): DeviceReportResponse {
         val device = deviceRepository.findByIdOrNull(deviceId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (!MessageDigest.isEqual(sha256Hex(deviceKey).toByteArray(), device.keyHash.lowercase().toByteArray())) {
+        if (!MessageDigest.isEqual(DeviceKeys.hash(deviceKey).toByteArray(), device.keyHash.lowercase().toByteArray())) {
             throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         }
         if (req.deviceId != null && req.deviceId != deviceId) {
@@ -89,7 +89,7 @@ class DeviceService(
             hospitalId = hospital.id!!,
             hospitalName = hospital.name,
             lastSeenAt = device.lastSeenAt,
-            online = device.lastSeenAt?.let { Duration.between(it, now) <= WaitingCalculator.SENSOR_FRESH } ?: false,
+            online = device.isOnline(now),
             recent = deviceReportRepository.findTop10ByDeviceIdOrderByIdDesc(deviceId).map {
                 DeviceReportView(it.seq, it.measuredAt, it.receivedAt, it.peopleAvg, it.peopleMax, it.peopleNow, it.inZone, it.people, it.samples)
             },
@@ -100,9 +100,6 @@ class DeviceService(
         r.peopleAvg == req.avgWaiting && r.peopleMax == req.maxWaiting && r.peopleNow == req.waiting &&
             r.samples == req.samples && r.people == req.people && r.inZone == req.inZone &&
             (req.measuredAt == null || r.measuredAt.toInstant() == req.measuredAt.toInstant())
-
-    private fun sha256Hex(value: String): String =
-        MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
 
     companion object {
         /** 켜진 장치들의 최근 평균 인원 합 */
