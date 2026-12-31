@@ -4,8 +4,10 @@ import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
+import jakarta.persistence.LockModeType
 import jakarta.persistence.Table
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import java.math.BigDecimal
@@ -83,6 +85,15 @@ interface HelpRequestRepository : JpaRepository<HelpRequest, Long> {
     fun findByHelperIdOrderByMeetAtDesc(helperId: Long): List<HelpRequest>
     fun findByStatusAndMeetAtAfter(status: String, after: Instant): List<HelpRequest>
     fun findAllByOrderByCreatedAtDesc(): List<HelpRequest>
+
+    /** 상태를 바꾸기 전에 읽을 때: 그 줄을 잠가, 겹친 수락·취소가 서로의 값을 옛 값으로 덮어쓰지 않게 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from HelpRequest r where r.id = :id")
+    fun findForUpdate(id: Long): HelpRequest?
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from HelpRequest r where r.helperId = :helperId and r.status = 'MATCHED' order by r.id")
+    fun findMatchedForUpdate(helperId: Long): List<HelpRequest>
 
     /** 두 학생이 동시에 수락해도 한 명만 되게: 아직 OPEN일 때만 바꾸고, 바뀐 줄 수(0 또는 1)를 돌려줌 */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

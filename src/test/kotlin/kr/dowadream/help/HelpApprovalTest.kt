@@ -29,7 +29,10 @@ class HelpApprovalTest {
 
     private fun request(status: HelpStatus, helperId: Long? = null) =
         HelpRequest(id = 10, requesterId = 1, kind = "HOSPITAL", place = "월계역 앞", meetAt = Instant.now().plusSeconds(3600), contact = "010-1234-5678", status = status.name, helperId = helperId)
-            .also { Mockito.`when`(repo.findById(10)).thenReturn(Optional.of(it)) }
+            .also {
+                Mockito.`when`(repo.findById(10)).thenReturn(Optional.of(it))
+                Mockito.`when`(repo.findForUpdate(10)).thenReturn(it)
+            }
 
     private fun code(block: () -> Unit) = assertFailsWith<ResponseStatusException> { block() }.statusCode.value()
 
@@ -62,6 +65,7 @@ class HelpApprovalTest {
         member(3, "STUDENT", "APPROVED")
         val r = request(HelpStatus.MATCHED, helperId = 3)
         Mockito.`when`(repo.findByHelperIdOrderByMeetAtDesc(3)).thenReturn(listOf(r))
+        Mockito.`when`(repo.findMatchedForUpdate(3)).thenReturn(listOf(r))
         assertEquals("010-1234-5678", help.activities(3).single().contact)
         help.adminSetHelperStatus(3, HelperStatus.BLOCKED)
         assertEquals("OPEN", r.status)

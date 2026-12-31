@@ -98,7 +98,7 @@ class HelpService(
 
     @Transactional
     fun cancelByRequester(memberId: Long, id: Long): HelpRequestResponse {
-        val r = find(id)
+        val r = findForUpdate(id)
         if (r.requesterId != memberId) throw notFound()
         if (!r.isActive()) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "이미 끝난 요청은 취소할 수 없어요.")
@@ -183,7 +183,7 @@ class HelpService(
 
     @Transactional
     fun adminAssign(id: Long, helperId: Long): HelpRequestResponse {
-        val r = find(id)
+        val r = findForUpdate(id)
         if (!r.isActive()) throw ResponseStatusException(HttpStatus.CONFLICT, "끝났거나 취소된 요청이에요.")
         val helper = memberRepository.findByIdOrNull(helperId)?.takeIf { it.deletedAt == null && it.role == STUDENT && it.helperStatus == HelperStatus.APPROVED.name }
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "승인된 학생 봉사자만 연결할 수 있어요.")
@@ -195,7 +195,7 @@ class HelpService(
 
     @Transactional
     fun adminConfirm(id: Long, hours: BigDecimal, note: String?): HelpRequestResponse {
-        val r = find(id)
+        val r = findForUpdate(id)
         if (r.helperId == null || r.status !in listOf(HelpStatus.MATCHED.name, HelpStatus.DONE.name, HelpStatus.CONFIRMED.name)) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "학생이 연결된 도움만 확인할 수 있어요.")
         }
@@ -209,7 +209,7 @@ class HelpService(
 
     @Transactional
     fun adminCancel(id: Long): HelpRequestResponse {
-        val r = find(id)
+        val r = findForUpdate(id)
         if (r.status == HelpStatus.CONFIRMED.name) throw ResponseStatusException(HttpStatus.CONFLICT, "확인이 끝난 활동은 취소할 수 없어요.")
         r.status = HelpStatus.CANCELED.name
         return views(listOf(r), Viewer.ADMIN).first()
@@ -242,7 +242,7 @@ class HelpService(
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "학생 봉사자를 찾지 못했어요.")
         m.helperStatus = status.name
         if (status == HelperStatus.BLOCKED) {
-            repo.findByHelperIdOrderByMeetAtDesc(memberId).filter { it.status == HelpStatus.MATCHED.name }.forEach { it.reopen() }
+            repo.findMatchedForUpdate(memberId).forEach { it.reopen() }
         }
     }
 
@@ -305,9 +305,11 @@ class HelpService(
 
     private fun find(id: Long) = repo.findByIdOrNull(id) ?: throw notFound()
 
+    private fun findForUpdate(id: Long) = repo.findForUpdate(id) ?: throw notFound()
+
     private fun helperRequest(memberId: Long, id: Long): HelpRequest {
         requireRole(memberId, STUDENT)
-        return find(id).takeIf { it.helperId == memberId } ?: throw notFound()
+        return findForUpdate(id).takeIf { it.helperId == memberId } ?: throw notFound()
     }
 
     private fun requireRole(memberId: Long, role: String): Member {
