@@ -130,10 +130,12 @@
 
 응답 `200`: `{ "ok": true, "duplicate": false, "sensorWaiting": 2 }`
 
-- 병원 센서 대기 인원: `NORMAL`은 최근 3분(집계 시각 기준) `avgWaiting` 평균 × 병원 보정계수(기본 0.8) 반올림, `DEMO`는 방금 온 `avgWaiting` 반올림(보정 없음).
-- 같은 `seq`·같은 값이 다시 오면(장치 재전송) 저장하지 않고 `duplicate: true`로 200.
+- 병원 센서 대기 인원: `NORMAL`은 켜진 장치마다 최근 3분(집계 시각 기준) `avgWaiting` 평균을 더한 값 × 병원 보정계수(기본 0.8) 반올림, `DEMO`는 방금 온 `avgWaiting` 반올림(보정 없음).
+- 같은 `seq`·같은 값·같은 `measuredAt`이 다시 오면(장치 재전송) 저장하지 않고 `duplicate: true`로 200. 장치는 8초 안에 응답을 못 받으면 다시 보내므로 두 요청이 겹칠 수 있는데, 서버가 장치 줄을 잠그고 하나씩 처리해 **동시에 와도 한 줄만** 남깁니다 ([결정](adr/0001-device-report-lock.md), [검증](verification/device-report-duplicate.md)).
+- **번호 재사용**: 장치는 번호를 10개마다 저장해, 재부팅하면 이미 쓴 `seq`가 다시 올 수 있습니다. `seq`가 같아도 값이나 `measuredAt`이 다르면 새 보고로 저장합니다.
+- `measuredAt`이 없는 보고는 `seq`와 값만 비교합니다. 그래서 시각 없이 저장된 보고가 시각이 붙어 다시 오면 두 줄이 되고, 재부팅 뒤 번호와 값이 우연히 같은 시각 없는 새 보고는 중복으로 처리됩니다 (알려진 한계).
 - `measuredAt`이 3분보다 오래된 보고(쌓였다 늦게 온 것)는 기록만 하고 지금 값은 바꾸지 않음.
-- 장치는 2xx면 성공, 5xx·연결 실패면 쌓았다 재전송, 4xx면 버립니다.
+- 장치는 2xx면 성공, 408·429·5xx·연결 실패면 쌓았다 재전송, 그 밖의 4xx면 버립니다.
 - 등록되지 않은 `deviceId`면 `404`.
 
 ## ✅ GET /api/devices/{deviceId}/status
@@ -150,7 +152,7 @@
 
 `V9__demo_hospital_induk.sql`이 이 병원을 `인덕대학교`(서울특별시 노원구 초안산로 12, 37.63139, 127.05474, 내과, 전화번호 없음)로 바꿉니다. is_demo라 공공데이터 동기화가 건드리지 않고, 화면에는 '시연' 표시가 붙습니다.
 
-시연이 끝나면 아래를 새 마이그레이션(예: `V11__remove_demo_device.sql`)으로 넣어 main에 푸시합니다. 맥미니 자동 배포가 적용합니다.
+시연이 끝나면 아래를 새 마이그레이션(지금 마지막 번호 다음, 예: `V19__remove_demo_device.sql`)으로 넣어 main에 푸시합니다. 맥미니 자동 배포가 적용합니다.
 
 ```sql
 DELETE FROM device_report WHERE device_id = 'demo-1';

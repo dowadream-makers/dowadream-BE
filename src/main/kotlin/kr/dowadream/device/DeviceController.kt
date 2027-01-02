@@ -28,8 +28,10 @@ class DeviceController(private val deviceService: DeviceService) {
         summary = "장치 보고",
         description = "출입 감지 장치(ESP32)가 보고 주기마다 보냅니다. 이 요청이 곧 하트비트입니다. " +
             "받으면 장치의 계산 방식(device.mode)에 따라 그 병원의 센서 대기 인원을 정합니다. " +
-            "NORMAL: 최근 3분 avgWaiting 평균 × 병원 보정계수, DEMO: 방금 온 avgWaiting을 반올림해 그대로. " +
-            "같은 seq·같은 값이 다시 오면(재전송) 저장하지 않고 200을 돌려줍니다. 3분보다 늦게 도착한 보고는 기록만 하고 지금 값은 바꾸지 않습니다. " +
+            "NORMAL: 켜진 장치마다 최근 3분 avgWaiting 평균을 더한 값 × 병원 보정계수, DEMO: 방금 온 avgWaiting을 반올림해 그대로. " +
+            "같은 seq·같은 값·같은 measuredAt이 다시 오면(재전송) 동시에 와도 한 번만 저장하고 duplicate=true로 200을 돌려줍니다. " +
+            "재부팅하면 이미 쓴 seq가 다시 올 수 있어, seq가 같아도 값이나 measuredAt이 다르면 새 보고로 저장합니다. " +
+            "measuredAt이 없는 보고는 seq와 값만 비교합니다. 3분보다 늦게 도착한 보고는 기록만 하고 지금 값은 바꾸지 않습니다. " +
             "Swagger에서 시험하려면 Authorize의 deviceKey에 장치 키를 넣으세요.",
         security = [SecurityRequirement(name = OpenApiConfig.DEVICE_KEY)],
     )

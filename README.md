@@ -48,7 +48,7 @@ src/main/kotlin/kr/dowadream/
 src/main/resources/
 ├ application.yml
 └ db/migration/   Flyway 표·자료 변경 (V1부터 차례로, 이미 올린 파일은 고치지 않음)
-docs/              API 공통 규약, API 명세, 프론트 연동 가이드, 소셜 로그인, 고도화 계획
+docs/              API 규약·명세, 기능별 안내, 결정 기록(adr/), 검증 기록(verification/)
 ```
 
 기능 패키지끼리는 한 방향으로만 부릅니다. 서로 돌아가며 부르게 되면 `PackageDependencyTest`가 실패합니다.
@@ -60,7 +60,7 @@ docs/              API 공통 규약, API 명세, 프론트 연동 가이드, �
 | `GET /api/hospitals?dept=&q=&ids=&lat=&lng=` | 진료과·이름·id로 거르고, 위치를 주면 가까운 순. 대기 정보 포함 |
 | `GET /api/hospitals/{id}` | 병원 하나 |
 | `GET /api/symptoms` | 증상 칩과 진료과 안내 |
-| `POST /api/devices/{deviceId}/reports` | 장치 1분 집계 (헤더 `X-Device-Key`) |
+| `POST /api/devices/{deviceId}/reports` | 장치 보고, 평소 60초·시연 10초마다 (헤더 `X-Device-Key`) |
 | `GET /api/auth/providers`, `/api/auth/{회사}/start` | 소셜 로그인 ([docs/social-login.md](docs/social-login.md)) |
 | `POST /api/auth/signup`, `/login`, `/find-id`, `/password-reset` 등 | 아이디·비밀번호 가입·로그인과 찾기 ([docs/account-login.md](docs/account-login.md)) |
 | `GET /api/me`, `DELETE /api/me` | 내 정보, 탈퇴 (회원 토큰) |
@@ -73,7 +73,7 @@ docs/              API 공통 규약, API 명세, 프론트 연동 가이드, �
 ## 대기시간 계산 (`WaitingCalculator`)
 
 1. 관리자 입력이 30분 이내면 그 값
-2. 아니면 센서 보고가 3분 이내면 `round(최근 3분 평균 인원 × 보정계수 0.8)`
+2. 아니면 센서 보고가 3분 이내면 `round(켜진 장치마다 최근 3분 평균 인원의 합 × 병원 보정계수, 기본 0.8)`
 3. 둘 다 없으면 정보 없음
 4. 병원이 예상 시간을 잠깐 직접 정했으면(30·60·120분 동안) 분은 그 값을 보여 줌
 - 예상 분 = `ceil(대기 인원 × 평균 진료시간 ÷ max(의사 수, 1) ÷ 5) × 5`
@@ -91,8 +91,17 @@ psql ... -c "INSERT INTO device (id, hospital_id, room_name, key_hash) VALUES ('
 # 장치 없이 curl로 보고 흉내
 curl -X POST localhost:8080/api/devices/door-01/reports \
   -H "X-Device-Key: $KEY" -H 'Content-Type: application/json' \
-  -d '{"measured_at":"2026-12-07T10:31:00+09:00","people_now":4,"people_avg":3.6,"people_max":5,"dwell_over_30s":4,"rssi":-58,"fw":"0.3.1","seq":812}'
+  -d '{"deviceId":"door-01","seq":812,"measuredAt":"2026-12-07T01:31:00Z","avgWaiting":3.60,"maxWaiting":5,"samples":60,"people":4,"inZone":4,"waiting":4}'
 ```
+
+### 같은 보고가 동시에 와도 한 번만 저장
+
+- **문제**: 장치는 응답이 8초 안에 없으면 같은 보고를 다시 보냅니다. 두 요청이 겹치면 둘 다 "처음 온 보고"로 보여 두 줄이 저장됐습니다.
+- **방법**: 저장하기 전에 그 장치 줄을 잠가(`SELECT … FOR NO KEY UPDATE`) 같은 장치의 보고를 하나씩 처리합니다. 재부팅하면 번호가 다시 쓰일 수 있어 번호만으로 유일 제약을 걸면 진짜 보고를 잃기 때문입니다.
+- **결과**: 로컬 PostgreSQL 16에서 같은 보고 20건 동시 전송을 200번 되풀이해 200번 모두 한 줄이었습니다(고치기 전에는 대부분 여러 줄). 서로 다른 장치 20대의 보고 4,000건은 모두 저장됐습니다.
+- **재현**: 빈 로컬 DB로 서버를 켜고 `python3 docs/verification/device_report_load.py http://localhost:8080 postgresql://dowadream:dowadream@localhost:5432/dowadream`
+
+자세히: [결정](docs/adr/0001-device-report-lock.md) · [검증 기록과 한계](docs/verification/device-report-duplicate.md)
 
 ## 운영 서버 (맥미니)
 
