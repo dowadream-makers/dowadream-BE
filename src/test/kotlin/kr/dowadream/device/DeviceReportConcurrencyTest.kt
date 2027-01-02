@@ -1,9 +1,12 @@
 package kr.dowadream.device
 
+import kr.dowadream.admin.HospitalPageService
 import kr.dowadream.hospital.HospitalRepository
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.data.repository.findByIdOrNull
+import org.springframework.web.server.ResponseStatusException
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -30,6 +33,7 @@ class DeviceReportConcurrencyTest(
     @Autowired private val devices: DeviceRepository,
     @Autowired private val reports: DeviceReportRepository,
     @Autowired private val hospitals: HospitalRepository,
+    @Autowired private val hospitalPage: HospitalPageService,
 ) {
     private val key = "test-key"
     private val now = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS)
@@ -97,6 +101,32 @@ class DeviceReportConcurrencyTest(
             val seq = it + 1L
             together(ids.map { id -> id to report(seq) })
             assertEquals(20, ids.sumOf { id -> saved(id, seq) })
+        }
+    }
+
+    @Test
+    fun `보고가 오는 중에 장치를 빼도 실패하지 않는다`() {
+        repeat(50) {
+            val id = device()
+            service.saveReport(id, key, report(0))
+            Executors.newFixedThreadPool(5).use { pool ->
+                val start = CyclicBarrier(5)
+                val sends = (1L..4L).map { seq ->
+                    pool.submit<Int> {
+                        start.await()
+                        try {
+                            service.saveReport(id, key, report(seq))
+                            200
+                        } catch (e: ResponseStatusException) {
+                            e.statusCode.value()
+                        }
+                    }
+                }
+                val delete = pool.submit { start.await(); hospitalPage.delete(id) }
+                delete.get()
+                assertEquals(emptySet(), sends.map { it.get() }.toSet() - setOf(200, 404))
+            }
+            assertEquals(null, devices.findByIdOrNull(id))
         }
     }
 }

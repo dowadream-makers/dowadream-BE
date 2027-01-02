@@ -78,13 +78,7 @@ warm = add_devices(1)[0]
 for n in range(500):
     send(warm, report(n))
 
-for name, timed in (("시각 있음", True), ("시각 없음", False)):
-    device, results = add_devices(1)[0], []
-    for n in range(200):
-        results += together([(device, report(n, timed))] * 20)
-    rows = sql(f"SELECT count(*) FROM device_report WHERE device_id = '{device}' GROUP BY seq").split()
-    print(f"[같은 보고 20건 × 200번, {name}] 번호당 줄 수 → 횟수 {dict(sorted(Counter(map(int, rows)).items()))}, {summary(results)}")
-
+# 응답 시간은 저장된 줄 수에 따라 달라지므로, 고치기 전·후의 줄 수가 같은 시험을 먼저 잰다
 devices, results = add_devices(20), []
 for n in range(200):
     results += together([(d, report(n)) for d in devices])
@@ -93,6 +87,13 @@ print(f"[서로 다른 장치 20대 × 200번] 보낸 보고 4000, 저장된 줄
 
 device = add_devices(1)[0]
 print(f"[한 건씩 차례로 1000번] {summary([send(device, report(n)) for n in range(1000)])}")
+
+for name, timed in (("시각 있음", True), ("시각 없음", False)):
+    device, results = add_devices(1)[0], []
+    for n in range(200):
+        results += together([(device, report(n, timed))] * 20)
+    rows = sql(f"SELECT count(*) FROM device_report WHERE device_id = '{device}' GROUP BY seq").split()
+    print(f"[같은 보고 20건 × 200번, {name}] 번호당 줄 수 → 횟수 {dict(sorted(Counter(map(int, rows)).items()))}, {summary(results)}")
 
 # 병원의 waiting_status 줄이 아직 없을 때 그 병원 장치 20대의 첫 보고가 겹치는 경우
 devices, results = add_devices(20), []

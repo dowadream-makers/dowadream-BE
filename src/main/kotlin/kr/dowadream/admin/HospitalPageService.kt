@@ -75,7 +75,9 @@ class HospitalPageService(
     /** 장치를 찾음 (권한 확인은 컨트롤러에서 장치의 병원으로) */
     @Transactional(readOnly = true)
     fun device(deviceId: String): Device =
-        deviceRepository.findByIdOrNull(deviceId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "장치를 찾지 못했어요.")
+        deviceRepository.findByIdOrNull(deviceId) ?: throw deviceNotFound()
+
+    private fun deviceNotFound() = ResponseStatusException(HttpStatus.NOT_FOUND, "장치를 찾지 못했어요.")
 
     // 바꿀 칸만 트랜잭션 안에서 고친다 (같은 때 온 장치 보고의 lastSeenAt 등을 덮어쓰지 않게)
 
@@ -93,7 +95,8 @@ class HospitalPageService(
 
     @Transactional
     fun delete(deviceId: String) {
-        val d = device(deviceId)
+        // 보고 저장과 같은 줄을 먼저 잠가, 지우는 사이에 새 보고가 끼어들어 실패하지 않게
+        val d = deviceRepository.findForUpdate(deviceId) ?: throw deviceNotFound()
         deviceReportRepository.deleteAllOfDevice(d.id)
         deviceRepository.delete(d)
     }
