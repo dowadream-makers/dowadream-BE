@@ -7,9 +7,11 @@ import jakarta.persistence.Enumerated
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
+import jakarta.persistence.LockModeType
 import jakarta.persistence.Table
 import kr.dowadream.waiting.WaitingCalculator
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import java.time.Duration
@@ -69,6 +71,15 @@ class DeviceReport(
 
 interface DeviceRepository : JpaRepository<Device, String> {
     fun findByHospitalIdOrderById(hospitalId: Long): List<Device>
+
+    /** 장치 키 확인용. 장치를 미리 읽어 두면 findForUpdate가 잠그기 전의 옛 값을 돌려주므로 해시만 읽는다 */
+    @Query("select d.keyHash from Device d where d.id = :id")
+    fun findKeyHash(id: String): String?
+
+    /** 보고를 저장하기 전에 장치 줄을 잠가, 동시에 온 같은 보고가 앞 보고의 저장이 끝난 뒤에 중복인지 확인하게 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from Device d where d.id = :id")
+    fun findForUpdate(id: String): Device?
 }
 
 interface DeviceReportRepository : JpaRepository<DeviceReport, Long> {

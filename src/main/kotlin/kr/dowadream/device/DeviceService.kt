@@ -24,14 +24,16 @@ class DeviceService(
 ) {
     @Transactional
     fun saveReport(deviceId: String, deviceKey: String, req: DeviceReportRequest): DeviceReportResponse {
-        val device = deviceRepository.findByIdOrNull(deviceId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        if (!MessageDigest.isEqual(DeviceKeys.hash(deviceKey).toByteArray(), device.keyHash.lowercase().toByteArray())) {
+        val keyHash = deviceRepository.findKeyHash(deviceId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        if (!MessageDigest.isEqual(DeviceKeys.hash(deviceKey).toByteArray(), keyHash.lowercase().toByteArray())) {
             throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         }
         if (req.deviceId != null && req.deviceId != deviceId) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "본문 deviceId가 주소의 장치 ID와 다릅니다.")
         }
 
+        // 키가 맞는 요청만 잠근다. 여기부터 끝날 때까지 같은 장치의 보고는 한 번에 하나씩 처리된다
+        val device = deviceRepository.findForUpdate(deviceId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val now = Instant.now()
         device.lastSeenAt = now
         val status = waitingStatusRepository.findByIdOrNull(device.hospitalId)
